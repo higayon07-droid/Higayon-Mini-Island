@@ -1325,10 +1325,12 @@ body[data-walk-mobile="1"] .walk-esc-hint {
   z-index: 29;
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 3px;
+  flex-wrap: nowrap;
+  gap: 2px;
   padding: 4px;
-  max-width: calc(100vw - 475px);
+  max-width: calc(100vw - 495px);
+  overflow-x: auto;
+  scrollbar-width: none;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.88);
@@ -1350,13 +1352,14 @@ body[data-walk-mobile="1"] .walk-esc-hint {
   background: transparent;
   color: var(--ink-muted, #5f6963);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 590;
   letter-spacing: -0.01em;
-  padding: 6px 11px;
+  padding: 6px 10px;
   min-height: 30px;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 
@@ -1374,7 +1377,7 @@ body[data-walk-mobile="1"] .walk-esc-hint {
   color: #ffffff;
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1120px) {
   .region-bar {
     top: max(60px, calc(env(safe-area-inset-top, 10px) + 50px));
     left: 50%;
@@ -1396,8 +1399,13 @@ body[data-og-capture="1"] #region-bar,
 body[data-og-capture="1"] .region-bar,
 body[data-og-capture="1"] .cam-controls,
 body[data-og-capture="1"] #avatar-btn,
+body[data-og-capture="1"] #auth-btn,
+body[data-og-capture="1"] #pin-btn,
+body[data-og-capture="1"] #pin-dialog,
 body[data-og-capture="1"] #online-pill,
 body[data-og-capture="1"] #interact-prompt,
+body[data-og-capture="1"] #npc-proximity-card,
+body[data-og-capture="1"] #npc-dialog,
 body[data-og-capture="1"] #walk-esc-hint,
 body[data-og-capture="1"] .walk-esc-hint,
 body[data-og-capture="1"] #avatar-dialog,
@@ -1408,3 +1416,670 @@ body[data-og-capture="1"] .hover-card,
 body[data-og-capture="1"] .weave-toast {
   display: none !important;
 }
+
+/* ---------------- Google Cloud Sync Button ---------------- */
+.cam-auth-btn {
+  padding: 6px 12px 6px 10px;
+  gap: 7px;
+}
+
+.auth-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9aa59e;
+  border: 1px solid rgba(22, 27, 24, 0.2);
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cam-auth-btn.is-signed-in .auth-sync-dot {
+  background: #267043;
+  border-color: rgba(38, 112, 67, 0.45);
+  box-shadow: 0 0 0 2px rgba(38, 112, 67, 0.18);
+}
+
+/* ---------------- NPC Proximity Scripture & Thought Card ---------------- */
+.npc-proximity-card {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left, 14px));
+  bottom: max(76px, calc(env(safe-area-inset-bottom, 14px) + 64px));
+  z-index: 26;
+  width: min(360px, calc(100vw - 28px));
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(22, 27, 24, 0.1);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.npc-prox-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.npc-prox-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+
+.npc-prox-location {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #267043;
+  background: rgba(38, 112, 67, 0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.npc-prox-thought {
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.npc-prox-quote {
+  margin: 0;
+  padding: 7px 10px;
+  border-left: 3px solid #267043;
+  background: #f5f8f5;
+  border-radius: 0 9px 9px 0;
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: var(--ink);
+}
+
+.npc-prox-talk-btn {
+  appearance: none;
+  border: none;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 620;
+  padding: 8px 12px;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: opacity 0.14s ease, transform 0.1s ease;
+}
+
+.npc-prox-talk-btn:hover {
+  opacity: 0.9;
+}
+
+.npc-prox-talk-btn:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 680px) {
+  .npc-proximity-card {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: max(74px, calc(env(safe-area-inset-bottom, 10px) + 64px));
+    padding: 11px 12px;
+  }
+}
+
+/* ---------------- NPC Interactive Q&A Dialogue Modal ---------------- */
+.npc-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(22, 27, 24, 0.12);
+  border-radius: 20px;
+  background: #ffffff;
+  color: var(--ink);
+  width: min(490px, calc(100vw - 24px));
+  max-height: min(86dvh, 660px);
+  box-shadow: 0 26px 64px rgba(15, 28, 18, 0.32);
+  overflow: hidden;
+  user-select: text;
+}
+
+.npc-dialog::backdrop {
+  background: rgba(15, 24, 18, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.npc-dlg-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(86dvh, 660px);
+  padding: 16px 18px;
+  gap: 11px;
+}
+
+.npc-dlg-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.npc-dlg-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.npc-dlg-name {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.npc-dlg-role {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #267043;
+}
+
+.npc-dlg-meta {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.npc-dlg-thought-box {
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: #f6f8f6;
+  border: 1px solid rgba(22, 27, 24, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.npc-dlg-thought-label {
+  font-size: 0.7rem;
+  font-weight: 680;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.npc-dlg-thought {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: var(--ink);
+  font-style: italic;
+}
+
+.npc-dlg-quote {
+  margin: 0;
+  padding: 9px 12px;
+  border-left: 3px solid #267043;
+  background: #f3f7f4;
+  border-radius: 0 11px 11px 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.npc-dlg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.npc-q-chip {
+  appearance: none;
+  border: 1px solid rgba(22, 27, 24, 0.16);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.77rem;
+  font-weight: 570;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.npc-q-chip:hover:not(:disabled) {
+  background: #f3f7f4;
+  border-color: #267043;
+}
+
+.npc-q-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.npc-dlg-messages {
+  flex: 1 1 auto;
+  min-height: 76px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.npc-msg {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  line-height: 1.44;
+  max-width: 90%;
+  word-break: break-word;
+}
+
+.npc-msg-user {
+  align-self: flex-end;
+  background: var(--ink);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.npc-msg-npc {
+  align-self: flex-start;
+  background: #f3f6f4;
+  color: var(--ink);
+  border: 1px solid rgba(22, 27, 24, 0.08);
+  border-bottom-left-radius: 4px;
+}
+
+.npc-msg-error {
+  align-self: flex-start;
+  background: #fdf2f2;
+  color: #a12c26;
+  border: 1px solid rgba(198, 62, 55, 0.24);
+}
+
+.npc-dlg-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(22, 27, 24, 0.08);
+}
+
+.npc-dlg-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(22, 27, 24, 0.18);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.npc-dlg-input:focus {
+  outline: none;
+  border-color: #267043;
+}
+
+.npc-dlg-send {
+  appearance: none;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: none;
+  background: var(--ink);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 620;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.npc-dlg-send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------------- Multi-Device Real-Time PIN Button & Dialog ---------------- */
+.cam-pin-btn {
+  padding: 6px 12px 6px 10px;
+  gap: 7px;
+}
+
+.pin-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a968f;
+  border: 1px solid rgba(22, 27, 24, 0.2);
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cam-pin-btn.is-room-active {
+  background: #161b18;
+  color: #ffffff;
+  border-color: #161b18;
+}
+
+.cam-pin-btn.is-room-active .pin-status-dot {
+  background: #38c172;
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 0 2px rgba(56, 193, 114, 0.26);
+}
+
+.pin-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid rgba(22, 27, 24, 0.12);
+  border-radius: 20px;
+  background: #ffffff;
+  color: var(--ink);
+  width: min(510px, calc(100vw - 24px));
+  max-height: min(88dvh, 720px);
+  box-shadow: 0 26px 64px rgba(15, 28, 18, 0.32);
+  overflow: hidden;
+  user-select: text;
+}
+
+.pin-dialog::backdrop {
+  background: rgba(15, 24, 18, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.pin-dlg-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, 720px);
+  overflow-y: auto;
+  padding: 18px;
+  gap: 12px;
+}
+
+.pin-dlg-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pin-dlg-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pin-dlg-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.pin-dlg-sub {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.pin-active-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f4f8f5;
+  border: 1px solid rgba(38, 112, 67, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pin-active-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pin-active-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pin-active-badge {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #267043;
+}
+
+.pin-active-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 24, 0.14);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.pin-active-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.pin-chip-btn {
+  appearance: none;
+  border: 1px solid rgba(22, 27, 24, 0.16);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 620;
+  padding: 6px 11px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.pin-chip-btn:hover {
+  background: #eef4f0;
+  border-color: #267043;
+}
+
+.pin-chip-danger {
+  color: #a12c26;
+  border-color: rgba(198, 62, 55, 0.28);
+}
+
+.pin-chip-danger:hover {
+  background: #fdf2f2;
+  border-color: rgba(198, 62, 55, 0.45);
+}
+
+.pin-forms-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.pin-panel-box {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: #f8faf9;
+  border: 1px solid rgba(22, 27, 24, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pin-field-label {
+  font-size: 0.76rem;
+  font-weight: 680;
+  color: var(--ink);
+}
+
+.pin-inline-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pin-text-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 24, 0.18);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.pin-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pin-text-input:focus {
+  outline: none;
+  border-color: #267043;
+}
+
+.pin-action-btn {
+  appearance: none;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 24, 0.18);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 640;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pin-action-btn:hover:not(:disabled) {
+  background: #f0f4f1;
+}
+
+.pin-action-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.pin-action-primary:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--ink);
+}
+
+.pin-action-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pin-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 680;
+  color: var(--ink-muted);
+}
+
+.pin-transport-badge {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: #267043;
+  background: rgba(38, 112, 67, 0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.pin-members-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pin-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #f4f7f5;
+  border: 1px solid rgba(22, 27, 24, 0.1);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pin-member-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #267043;
+}
+
+.pin-creations-list,
+.pin-cloud-rooms-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pin-focus-chip {
+  appearance: none;
+  border: 1px solid rgba(22, 27, 24, 0.14);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.77rem;
+  font-weight: 580;
+  padding: 5px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.pin-focus-chip:hover {
+  background: #f3f7f4;
+  border-color: #267043;
+}
+

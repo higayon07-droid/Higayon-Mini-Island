@@ -12,137 +12,7 @@ import {
   clampPointToArchipelago,
   getArchipelagoInlandMargin,
 } from "./biblical_regions.js";
-
-const EXTRA_BIBLICAL_APPEARANCES = {
-  paulus: {
-    name: "Paulus",
-    skin: "#eab586",
-    hairStyle: "short",
-    hairColor: "#543927",
-    hatStyle: "none",
-    hatColor: "#f2eadb",
-    eyeStyle: "beard_wise",
-    accessory: "scroll",
-    accessoryColor: "#8f5e36",
-    topStyle: "prophet_robe",
-    topColor: "#7a3b34",
-    bottomStyle: "long_robe",
-    bottomColor: "#6e553e",
-    shoeColor: "#6e4328",
-  },
-  elia: {
-    name: "Elia",
-    skin: "#c27d4c",
-    hairStyle: "patriarch",
-    hairColor: "#8e8f96",
-    hatStyle: "none",
-    hatColor: "#c86d49",
-    eyeStyle: "beard_prophet",
-    accessory: "staff",
-    accessoryColor: "#8f5e36",
-    topStyle: "sackcloth",
-    topColor: "#6e553e",
-    bottomStyle: "long_robe",
-    bottomColor: "#543927",
-    shoeColor: "#4a3121",
-  },
-  salomo: {
-    name: "Salomo",
-    skin: "#d99866",
-    hairStyle: "prophet",
-    hairColor: "#242024",
-    hatStyle: "crown",
-    hatColor: "#f4c44e",
-    eyeStyle: "beard_wise",
-    accessory: "scroll",
-    accessoryColor: "#f4c44e",
-    topStyle: "royal_mantle",
-    topColor: "#be3438",
-    bottomStyle: "long_robe",
-    bottomColor: "#7a3b34",
-    shoeColor: "#d9a74a",
-  },
-  debora: {
-    name: "Debora",
-    skin: "#eab586",
-    hairStyle: "braided",
-    hairColor: "#3f2a1d",
-    hatStyle: "olive_wreath",
-    hatColor: "#58ad52",
-    eyeStyle: "gentle",
-    accessory: "scroll",
-    accessoryColor: "#8f5e36",
-    topStyle: "prophet_robe",
-    topColor: "#3d6b5e",
-    bottomStyle: "long_robe",
-    bottomColor: "#e6dcc8",
-    shoeColor: "#8f5e36",
-  },
-  yunus: {
-    name: "Yunus",
-    skin: "#d99866",
-    hairStyle: "short",
-    hairColor: "#3f2a1d",
-    hatStyle: "shepherd_wrap",
-    hatColor: "#4c82d4",
-    eyeStyle: "beard_wise",
-    accessory: "cape",
-    accessoryColor: "#2f5696",
-    topStyle: "fisherman",
-    topColor: "#4c82d4",
-    bottomStyle: "cuffed_linen",
-    bottomColor: "#cbb894",
-    shoeColor: "#6e4328",
-  },
-  gideon: {
-    name: "Gideon",
-    skin: "#c27d4c",
-    hairStyle: "short",
-    hairColor: "#3f2a1d",
-    hatStyle: "helmet",
-    hatColor: "#be3438",
-    eyeStyle: "beard_wise",
-    accessory: "cape",
-    accessoryColor: "#be3438",
-    topStyle: "armor",
-    topColor: "#d9a74a",
-    bottomStyle: "tunic_skirt",
-    bottomColor: "#6e553e",
-    shoeColor: "#4a3121",
-  },
-  zakeus: {
-    name: "Zakeus",
-    skin: "#eab586",
-    hairStyle: "short",
-    hairColor: "#543927",
-    hatStyle: "turban",
-    hatColor: "#d9a74a",
-    eyeStyle: "happy",
-    accessory: "sash",
-    accessoryColor: "#f4c44e",
-    topStyle: "royal_mantle",
-    topColor: "#c86d49",
-    bottomStyle: "shepherd_pants",
-    bottomColor: "#6e553e",
-    shoeColor: "#8f5e36",
-  },
-  hawa: {
-    name: "Hawa",
-    skin: "#f4cba6",
-    hairStyle: "long",
-    hairColor: "#543927",
-    hatStyle: "olive_wreath",
-    hatColor: "#58ad52",
-    eyeStyle: "gentle",
-    accessory: "none",
-    accessoryColor: "#58ad52",
-    topStyle: "shepherd_tunic",
-    topColor: "#fcfaf5",
-    bottomStyle: "long_robe",
-    bottomColor: "#3d6b5e",
-    shoeColor: "#c9935b",
-  },
-};
+import { BIBLICAL_NPCS, resolveNpcProfile } from "./biblical_npcs.js";
 
 function resolveBiblicalVillagerAppearance(villager, index = 0) {
   if (villager?.appearance && typeof villager.appearance === "object") {
@@ -154,19 +24,14 @@ function resolveBiblicalVillagerAppearance(villager, index = 0) {
   const key = String(villager?.biblicalKey || villager?.name || "")
     .trim()
     .toLowerCase();
-  const preset = BIBLICAL_CHARACTER_PRESETS.find(
-    (p) => p.key === key || p.name.toLowerCase() === key,
-  );
-  if (preset) {
+  const regEntry =
+    BIBLICAL_NPCS[key] ||
+    Object.values(BIBLICAL_NPCS).find((p) => p.name.toLowerCase() === key) ||
+    resolveNpcProfile(key, "");
+  if (regEntry?.appearance) {
     return sanitizeAppearance({
-      ...preset.appearance,
-      name: villager?.name || preset.name,
-    });
-  }
-  if (EXTRA_BIBLICAL_APPEARANCES[key]) {
-    return sanitizeAppearance({
-      ...EXTRA_BIBLICAL_APPEARANCES[key],
-      name: villager?.name || EXTRA_BIBLICAL_APPEARANCES[key].name,
+      ...regEntry.appearance,
+      name: villager?.name || regEntry.name,
     });
   }
   const fallbackPreset = BIBLICAL_CHARACTER_PRESETS[index % BIBLICAL_CHARACTER_PRESETS.length];
@@ -194,6 +59,7 @@ export function buildVillagerRig(villager, index = 0) {
     castShadow: true,
   });
   avatarRig.root.userData.villagerId = villager?.id || `villager-${index}`;
+  avatarRig.root.userData.biblicalKey = villager?.biblicalKey || "";
 
   return {
     root: avatarRig.root,
@@ -682,15 +548,17 @@ function getStandardPropProtoMesh(prop) {
     return m;
   }
   if (prop.kind === "lamp_post") {
-    let m = propProtoCache.get("lamp_post");
+    let m = propProtoCache.get("lamp_post_biblical");
     if (!m) {
       const v = new Vox(61);
-      v.box(-1, 0, -1, 2, 2, 2, "limestone");
-      v.box(0, 2, 0, 1, 11, 1, "brass");
-      v.box(-1, 11, -1, 2, 12, 2, "terracotta");
-      v.box(0, 12, 0, 1, 14, 1, "warmGlow", 1.55);
+      // Ancient carved limestone pedestal + bronze oil brazier bowl + warm flame
+      v.box(-2, 0, -2, 2, 2, 2, "limestone");
+      v.box(-1, 2, -1, 1, 8, 1, "stone");
+      v.box(-2, 8, -2, 2, 9, 2, "brass");
+      v.box(-2, 9, -2, 2, 10, 2, "terracotta");
+      v.box(-1, 10, -1, 1, 12, 1, "warmGlow", 1.6);
       m = buildVoxelMesh(v, { scale: s });
-      propProtoCache.set("lamp_post", m);
+      propProtoCache.set("lamp_post_biblical", m);
     }
     return m;
   }

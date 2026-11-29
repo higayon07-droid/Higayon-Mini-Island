@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Global Hardened Helpers ────────────────────────────────────────────
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPinCode(pin) {
+      return pin is string && pin.size() >= 4 && pin.size() <= 8 && pin.matches('^[A-Z0-9]{4,8}$') && pin != 'PUBLIC';
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'higayon07@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ─── Connection Health Probe (startup check only) ───────────────────────
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // ─── Validation Blueprints ──────────────────────────────────────────────
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'avatarAppearance', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'avatarAppearance', 'activePin', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 48
+        && data.avatarAppearance is map
+        && data.avatarAppearance.keys().size() <= 20
+        && (!data.keys().hasAny(['activePin']) || (
+          data.activePin is string
+          && data.activePin.size() <= 8
+          && (data.activePin == '' || isValidPinCode(data.activePin))
+        ))
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidWorldCreation(data, creationId) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'authorName', 'visibility', 'name',
+          'description', 'category', 'scaleClass', 'x', 'z', 'yaw',
+          'blueprint', 'behavior', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'authorName', 'visibility', 'name',
+          'description', 'creatorPrompt', 'category', 'scaleClass', 'x', 'z', 'yaw',
+          'blueprint', 'behavior', 'roomPin', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == creationId
+        && data.id.size() >= 3
+        && data.id.size() <= 64
+        && isValidId(data.authorUid)
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 48
+        && data.visibility is string
+        && data.visibility in ['public', 'private']
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 64
+        && data.description is string
+        && data.description.size() <= 260
+        && (!data.keys().hasAny(['creatorPrompt']) || (data.creatorPrompt is string && data.creatorPrompt.size() <= 500))
+        && (!data.keys().hasAny(['roomPin']) || (
+          data.roomPin is string
+          && data.roomPin.size() <= 8
+          && (data.roomPin == '' || isValidPinCode(data.roomPin))
+        ))
+        && data.category is string
+        && data.category in ['building', 'prop', 'creature', 'vehicle', 'watercraft', 'aircraft']
+        && data.scaleClass is string
+        && data.scaleClass in ['tiny', 'small', 'medium', 'large', 'colossal']
+        && data.x is number
+        && data.x >= -420 && data.x <= 420
+        && data.z is number
+        && data.z >= -420 && data.z <= 420
+        && data.yaw is number
+        && data.blueprint is map
+        && data.blueprint.keys().size() <= 16
+        && data.behavior is map
+        && data.behavior.keys().size() <= 16
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPinRoom(data, pinCode) {
+      return data.keys().hasAll(['pin', 'name', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['pin', 'name', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isValidPinCode(data.pin)
+        && data.pin == pinCode
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 48
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ─── /users/{userId} ────────────────────────────────────────────────────
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (isOwner(userId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarAppearance', 'activePin', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ─── /world_creations/{creationId} ──────────────────────────────────────
+    match /world_creations/{creationId} {
+      allow get: if isValidId(creationId) && (
+        resource.data.visibility == 'public' ||
+        (isSignedIn() && resource.data.authorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.visibility == 'public'
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(creationId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isValidWorldCreation(incoming(), creationId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(creationId)
+        && isValidWorldCreation(incoming(), creationId)
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().authorUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName', 'visibility', 'name', 'description',
+              'x', 'z', 'yaw', 'blueprint', 'behavior', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(creationId) && isVerifiedUser() && (
+        existing().authorUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // ─── /pin_rooms/{pinCode} ───────────────────────────────────────────────
+    match /pin_rooms/{pinCode} {
+      allow get: if isValidPinCode(pinCode) && (
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isSignedIn() && resource.data.ownerUid == request.auth.uid)
+        || isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidPinCode(pinCode)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isValidPinRoom(incoming(), pinCode);
+
+      allow update: if isVerifiedUser()
+        && isValidPinCode(pinCode)
+        && isValidPinRoom(incoming(), pinCode)
+        && incoming().pin == existing().pin
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidPinCode(pinCode) && isVerifiedUser() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+    }
+  }
+}

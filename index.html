@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>GeminIsland</title>
+    <title>Higayon Island</title>
     <meta
       name="description"
-      content="Shared sunlit 3D voxel island where anyone can sculpt animated creations and explore live together."
+      content="Kepulauan Alkitab 3D tempat siapa pun dapat membangun karya kisah Alkitab dan berdialog dengan tokoh-tokoh Alkitab."
     />
     <meta name="theme-color" content="#ffffff" />
 
@@ -18,26 +18,26 @@
 
     <!-- Open Graph / Apple Messages / WhatsApp / Discord -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="GeminIsland" />
+    <meta property="og:site_name" content="Higayon Island" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:title" content="GeminIsland" />
+    <meta property="og:title" content="Higayon Island" />
     <meta
       property="og:description"
-      content="Shared sunlit 3D voxel island where anyone can sculpt animated creations and explore live together."
+      content="Kepulauan Alkitab 3D tempat siapa pun dapat membangun karya kisah Alkitab dan berdialog dengan tokoh-tokoh Alkitab."
     />
 
     <!-- X / Twitter -->
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="GeminIsland" />
+    <meta name="twitter:title" content="Higayon Island" />
     <meta
       name="twitter:description"
-      content="Shared sunlit 3D voxel island where anyone can sculpt animated creations and explore live together."
+      content="Kepulauan Alkitab 3D tempat siapa pun dapat membangun karya kisah Alkitab dan berdialog dengan tokoh-tokoh Alkitab."
     />
 
     <!-- Apple Web App -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="GeminIsland" />
+    <meta name="apple-mobile-web-app-title" content="Higayon Island" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
     <link rel="stylesheet" href="/styles.css" />
@@ -46,8 +46,8 @@
     <!-- Endless Animated Sunlit Grass Voxel Canvas -->
     <canvas id="world-canvas" aria-label="Shared animated 3D voxel grass world"></canvas>
 
-    <!-- Biblical Era Region Switcher (Yerusalem, Galilea, Nazaret & Samaria, Betlehem, Yordan & Yerikho) -->
-    <nav id="region-bar" class="region-bar" aria-label="Daerah pada masa Yesus">
+    <!-- Biblical Era Region Switcher (8 Biblical Islands & Territories) -->
+    <nav id="region-bar" class="region-bar" aria-label="Wilayah kisah Alkitab">
       <button type="button" class="region-pill-btn is-active" data-region-id="yudea" aria-pressed="true" title="Yerusalem &amp; Yudea">
         Yerusalem
       </button>
@@ -62,6 +62,15 @@
       </button>
       <button type="button" class="region-pill-btn" data-region-id="yordan" aria-pressed="false" title="Sungai Yordan &amp; Yerikho">
         Yordan &amp; Yerikho
+      </button>
+      <button type="button" class="region-pill-btn" data-region-id="sinai" aria-pressed="false" title="Padang Gurun Sinai &amp; Horeb">
+        Sinai &amp; Horeb
+      </button>
+      <button type="button" class="region-pill-btn" data-region-id="ninewe" aria-pressed="false" title="Pesisir Tarsis &amp; Ninewe">
+        Ninewe &amp; Tarsis
+      </button>
+      <button type="button" class="region-pill-btn" data-region-id="hebron" aria-pressed="false" title="Betel, Hebron &amp; Mamre">
+        Betel &amp; Hebron
       </button>
     </nav>
 
@@ -142,7 +151,29 @@
         <span>Tokoh Alkitab</span>
       </button>
 
-      <div id="online-pill" class="online-pill" title="Players online" hidden>
+      <button
+        type="button"
+        id="auth-btn"
+        class="cam-recenter-btn cam-auth-btn"
+        aria-label="Masuk Google untuk sinkronisasi antar perangkat"
+        title="Masuk Google agar karya dan tokoh tersimpan di semua perangkat"
+      >
+        <span class="auth-sync-dot" aria-hidden="true"></span>
+        <span id="auth-btn-label">Masuk Google</span>
+      </button>
+
+      <button
+        type="button"
+        id="pin-btn"
+        class="cam-recenter-btn cam-pin-btn"
+        aria-label="Buat atau gabung PIN main multi-perangkat"
+        title="Main real-time multi-perangkat dengan PIN dan tersimpan otomatis"
+      >
+        <span class="pin-status-dot" aria-hidden="true"></span>
+        <span id="pin-btn-label">PIN Bersama</span>
+      </button>
+
+      <div id="online-pill" class="online-pill" title="Pemain online di ruang ini" hidden>
         <span class="live-dot" aria-hidden="true"></span>
         <span id="online-count">1</span>
       </div>
@@ -183,6 +214,19 @@
     <button type="button" id="interact-prompt" class="interact-prompt" hidden>
       <kbd id="interact-key" class="interact-key">E</kbd><span id="interact-label">Enter</span>
     </button>
+
+    <!-- Proximity Biblical NPC Quote & Thought Card -->
+    <aside id="npc-proximity-card" class="npc-proximity-card" aria-live="polite" hidden>
+      <div id="npc-prox-header" class="npc-prox-header">
+        <span id="npc-prox-name" class="npc-prox-name"></span>
+        <span id="npc-prox-location" class="npc-prox-location"></span>
+      </div>
+      <div id="npc-prox-thought" class="npc-prox-thought"></div>
+      <blockquote id="npc-prox-quote" class="npc-prox-quote"></blockquote>
+      <button type="button" id="npc-prox-talk-btn" class="npc-prox-talk-btn">
+        Tanya / Dialog · E
+      </button>
+    </aside>
 
     <!-- Bottom-Anchored Explore & Build Dock (never blocks the 3D meadow) -->
     <div class="bottom-dock">
@@ -268,6 +312,136 @@
     </div>
 
     <dialog id="avatar-dialog" class="avatar-dialog" closedby="any" aria-label="Character customizer"></dialog>
+
+    <dialog id="npc-dialog" class="npc-dialog" closedby="any" aria-label="Dialog Tokoh Alkitab">
+      <div class="npc-dlg-shell">
+        <header class="npc-dlg-header">
+          <div class="npc-dlg-heading">
+            <h2 id="npc-dlg-name" class="npc-dlg-name"></h2>
+            <p id="npc-dlg-role" class="npc-dlg-role"></p>
+            <p id="npc-dlg-meta" class="npc-dlg-meta"></p>
+          </div>
+          <button type="button" id="npc-dlg-close" class="icon-close-btn" aria-label="Tutup dialog">
+            &times;
+          </button>
+        </header>
+
+        <div class="npc-dlg-thought-box">
+          <span class="npc-dlg-thought-label">Pikiran saat ini:</span>
+          <p id="npc-dlg-thought" class="npc-dlg-thought"></p>
+        </div>
+
+        <blockquote id="npc-dlg-quote" class="npc-dlg-quote"></blockquote>
+
+        <div id="npc-dlg-chips" class="npc-dlg-chips" aria-label="Pertanyaan saran"></div>
+
+        <div id="npc-dlg-messages" class="npc-dlg-messages" aria-live="polite"></div>
+
+        <form id="npc-dlg-form" class="npc-dlg-form">
+          <input
+            id="npc-dlg-input"
+            class="npc-dlg-input"
+            type="text"
+            maxlength="260"
+            autocomplete="off"
+            placeholder="Tanyakan sesuatu kepada tokoh ini…"
+          />
+          <button type="submit" id="npc-dlg-send" class="npc-dlg-send">Tanya</button>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="pin-dialog" class="pin-dialog" closedby="any" aria-label="PIN Main Multi-Perangkat">
+      <div class="pin-dlg-shell">
+        <header class="pin-dlg-header">
+          <div class="pin-dlg-heading">
+            <h2 class="pin-dlg-title">Main Multi-Perangkat (PIN)</h2>
+            <p class="pin-dlg-sub">
+              Gunakan PIN yang sama di beberapa perangkat agar bergerak &amp; membangun real-time serta tersimpan otomatis.
+            </p>
+          </div>
+          <button type="button" id="pin-dlg-close" class="icon-close-btn" aria-label="Tutup panel PIN">
+            &times;
+          </button>
+        </header>
+
+        <section id="pin-active-card" class="pin-active-card">
+          <div class="pin-active-top">
+            <div>
+              <span id="pin-active-name" class="pin-active-name">Pulau Umum Bersama</span>
+              <span id="pin-active-badge" class="pin-active-badge">Tersimpan · Real-time</span>
+            </div>
+            <div id="pin-active-code" class="pin-active-code">UMUM</div>
+          </div>
+          <div id="pin-active-actions" class="pin-active-actions" hidden>
+            <button type="button" id="pin-copy-code-btn" class="pin-chip-btn">Salin PIN</button>
+            <button type="button" id="pin-copy-link-btn" class="pin-chip-btn">Salin Link Undangan</button>
+            <button type="button" id="pin-leave-btn" class="pin-chip-btn pin-chip-danger">Keluar PIN</button>
+          </div>
+        </section>
+
+        <p id="pin-form-error" class="form-error" role="alert" hidden></p>
+
+        <div class="pin-forms-grid">
+          <form id="pin-join-form" class="pin-panel-box">
+            <label class="pin-field-label" for="pin-join-input">Gabung dengan PIN</label>
+            <div class="pin-inline-row">
+              <input
+                id="pin-join-input"
+                class="pin-text-input pin-code-input"
+                type="text"
+                minlength="4"
+                maxlength="8"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Contoh: 482915"
+              />
+              <button type="submit" id="pin-join-submit" class="pin-action-btn">Gabung</button>
+            </div>
+          </form>
+
+          <form id="pin-create-form" class="pin-panel-box">
+            <label class="pin-field-label" for="pin-create-name">Buat Ruang PIN Baru</label>
+            <div class="pin-inline-row">
+              <input
+                id="pin-create-name"
+                class="pin-text-input"
+                type="text"
+                maxlength="48"
+                autocomplete="off"
+                placeholder="Nama ruang (opsional)"
+              />
+              <button type="submit" id="pin-create-submit" class="pin-action-btn pin-action-primary">
+                Buat PIN
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <section class="pin-list-section">
+          <div class="pin-list-head">
+            <span>Pemain Terhubung (<span id="pin-members-count">1</span>)</span>
+            <span id="pin-transport-badge" class="pin-transport-badge">Live</span>
+          </div>
+          <ul id="pin-members-list" class="pin-members-list"></ul>
+        </section>
+
+        <section id="pin-creations-section" class="pin-list-section" hidden>
+          <div class="pin-list-head">
+            <span>Karya Tersimpan di PIN Ini (<span id="pin-creations-count">0</span>)</span>
+          </div>
+          <div id="pin-creations-list" class="pin-creations-list"></div>
+        </section>
+
+        <section id="pin-cloud-rooms-section" class="pin-list-section" hidden>
+          <div class="pin-list-head">
+            <span>PIN Tersimpan di Akun Google</span>
+          </div>
+          <div id="pin-cloud-rooms-list" class="pin-cloud-rooms-list"></div>
+        </section>
+      </div>
+    </dialog>
 
     <script type="module" src="/client/app.js"></script>
   </body>

@@ -1,7 +1,7 @@
 {
-  "name": "GeminIsland",
-  "short_name": "GeminIsland",
-  "description": "Add your contribution to the voxel world!",
+  "name": "Higayon Island",
+  "short_name": "Higayon Island",
+  "description": "Kepulauan Alkitab 3D interaktif tempat siapa pun dapat menjelajah dan membangun karya kisah Alkitab.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

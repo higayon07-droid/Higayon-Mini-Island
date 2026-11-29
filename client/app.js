@@ -1,6 +1,18 @@
 import { createMeadowWorldEngine } from "./voxel/meadow_engine.js";
 import { createCharacterBuilderController } from "./character_builder.js";
 import { createMultiplayerClient } from "./multiplayer_client.js";
+import {
+  initFirebaseSync,
+  signInWithGoogle,
+  signOutGoogle,
+  getSignedInUser,
+  saveCloudAvatar,
+  saveCloudActivePin,
+  saveCloudPinRoom,
+  listMyCloudPinRooms,
+  getCloudCreationsForPin,
+  saveCloudCreation,
+} from "./firebase_sync.js";
 
 const urlParams = new URLSearchParams(location.search);
 const isOgCapture = urlParams.get("og") === "1";
@@ -68,6 +80,55 @@ function syncActiveRegionPill(regionId) {
   }
 }
 
+const authBtn = document.getElementById("auth-btn");
+const authBtnLabel = document.getElementById("auth-btn-label");
+const pinBtn = document.getElementById("pin-btn");
+const pinBtnLabel = document.getElementById("pin-btn-label");
+const pinDialog = document.getElementById("pin-dialog");
+const pinDlgClose = document.getElementById("pin-dlg-close");
+const pinActiveName = document.getElementById("pin-active-name");
+const pinActiveBadge = document.getElementById("pin-active-badge");
+const pinActiveCode = document.getElementById("pin-active-code");
+const pinActiveActions = document.getElementById("pin-active-actions");
+const pinCopyCodeBtn = document.getElementById("pin-copy-code-btn");
+const pinCopyLinkBtn = document.getElementById("pin-copy-link-btn");
+const pinLeaveBtn = document.getElementById("pin-leave-btn");
+const pinFormError = document.getElementById("pin-form-error");
+const pinJoinForm = document.getElementById("pin-join-form");
+const pinJoinInput = document.getElementById("pin-join-input");
+const pinJoinSubmit = document.getElementById("pin-join-submit");
+const pinCreateForm = document.getElementById("pin-create-form");
+const pinCreateName = document.getElementById("pin-create-name");
+const pinCreateSubmit = document.getElementById("pin-create-submit");
+const pinMembersCount = document.getElementById("pin-members-count");
+const pinTransportBadge = document.getElementById("pin-transport-badge");
+const pinMembersList = document.getElementById("pin-members-list");
+const pinCreationsSection = document.getElementById("pin-creations-section");
+const pinCreationsCount = document.getElementById("pin-creations-count");
+const pinCreationsList = document.getElementById("pin-creations-list");
+const pinCloudRoomsSection = document.getElementById("pin-cloud-rooms-section");
+const pinCloudRoomsList = document.getElementById("pin-cloud-rooms-list");
+
+const npcProximityCard = document.getElementById("npc-proximity-card");
+const npcProxName = document.getElementById("npc-prox-name");
+const npcProxLocation = document.getElementById("npc-prox-location");
+const npcProxThought = document.getElementById("npc-prox-thought");
+const npcProxQuote = document.getElementById("npc-prox-quote");
+const npcProxTalkBtn = document.getElementById("npc-prox-talk-btn");
+
+const npcDialog = document.getElementById("npc-dialog");
+const npcDlgName = document.getElementById("npc-dlg-name");
+const npcDlgRole = document.getElementById("npc-dlg-role");
+const npcDlgMeta = document.getElementById("npc-dlg-meta");
+const npcDlgClose = document.getElementById("npc-dlg-close");
+const npcDlgThought = document.getElementById("npc-dlg-thought");
+const npcDlgQuote = document.getElementById("npc-dlg-quote");
+const npcDlgChips = document.getElementById("npc-dlg-chips");
+const npcDlgMessages = document.getElementById("npc-dlg-messages");
+const npcDlgForm = document.getElementById("npc-dlg-form");
+const npcDlgInput = document.getElementById("npc-dlg-input");
+const npcDlgSend = document.getElementById("npc-dlg-send");
+
 const walkJoystick = document.getElementById("walk-joystick");
 const walkJoystickKnob = document.getElementById("walk-joystick-knob");
 const walkJoyUp = document.getElementById("walk-joy-up");
@@ -77,22 +138,62 @@ const walkJoyRight = document.getElementById("walk-joy-right");
 
 // UI states: "idle" | "picking" | "composing" | "building" | "ready" | "placed"
 let uiState = "idle";
-let myCreationId = null;
+const MY_CREATION_STORAGE_KEY = "higayon_my_creation_id_v1";
+const PIN_STORAGE_KEY = "higayon_active_pin_v1";
+
+function normalizePinCode(raw) {
+  if (typeof raw !== "string") return "PUBLIC";
+  const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!cleaned || cleaned === "PUBLIC") return "PUBLIC";
+  return /^[A-Z0-9]{4,8}$/.test(cleaned) ? cleaned : "PUBLIC";
+}
+
+let activeRoomPin = (() => {
+  const fromUrl = normalizePinCode(urlParams.get("pin"));
+  if (fromUrl !== "PUBLIC") return fromUrl;
+  try {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem(PIN_STORAGE_KEY) : null;
+    return normalizePinCode(saved);
+  } catch {
+    return "PUBLIC";
+  }
+})();
+let activeRoomName = "Pulau Umum Bersama";
+let connectedPeers = new Map();
+let cloudPinRooms = [];
+let pinBusy = false;
+
+let myCreationId = (() => {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(MY_CREATION_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+})();
 let readyCreation = null;
+let serverWorldData = null;
+let cloudCreationsList = [];
 let worldData = null;
 let selectedImageDataUrl = null;
 let chosenSpot = null;
 let toastTimer = null;
+let signedInUser = null;
+let nearestNpcInfo = null;
+let activeNpcDialogue = null;
+let npcChatHistory = [];
+let npcChatBusy = false;
 
 // Live multi-user build queue state
 let activeJob = null;
 let jobPollInterval = null;
 let jobPollInFlight = false;
 
-const VISITOR_STORAGE_KEY = "geminisland_visitor_token_v1";
+const VISITOR_STORAGE_KEY = "higayon_visitor_token_v1";
+const LEGACY_VISITOR_STORAGE_KEY = "geminisland_visitor_token_v1";
 let cachedVisitorToken = (() => {
   try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(VISITOR_STORAGE_KEY) : null;
+    if (typeof localStorage === "undefined") return null;
+    return localStorage.getItem(VISITOR_STORAGE_KEY) || localStorage.getItem(LEGACY_VISITOR_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -130,6 +231,21 @@ function buildVisitorHeaders(extra = {}) {
 }
 window.__geminIslandVisitorHeaders = buildVisitorHeaders;
 
+function setMyCreationId(id) {
+  myCreationId = id || null;
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (myCreationId) {
+        localStorage.setItem(MY_CREATION_STORAGE_KEY, myCreationId);
+      } else {
+        localStorage.removeItem(MY_CREATION_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
+
 function showToast(text, durationMs = 4200) {
   if (!text || isOgCapture) return;
   weaveToast.textContent = text;
@@ -138,6 +254,352 @@ function showToast(text, durationMs = 4200) {
   toastTimer = setTimeout(() => {
     weaveToast.hidden = true;
   }, durationMs);
+}
+
+function persistActiveRoomPin(pin) {
+  const clean = normalizePinCode(pin);
+  activeRoomPin = clean;
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (clean === "PUBLIC") {
+        localStorage.removeItem(PIN_STORAGE_KEY);
+      } else {
+        localStorage.setItem(PIN_STORAGE_KEY, clean);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    const nextUrl = new URL(location.href);
+    if (clean === "PUBLIC") {
+      nextUrl.searchParams.delete("pin");
+    } else {
+      nextUrl.searchParams.set("pin", clean);
+    }
+    history.replaceState(null, "", nextUrl.toString());
+  } catch {
+    // ignore history errors
+  }
+}
+
+function updatePinRoomUI() {
+  const inPin = activeRoomPin !== "PUBLIC";
+  if (pinBtn && pinBtnLabel) {
+    pinBtn.classList.toggle("is-room-active", inPin);
+    pinBtnLabel.textContent = inPin ? `PIN: ${activeRoomPin}` : "PIN Bersama";
+    pinBtn.title = inPin
+      ? `Sedang di ruang PIN ${activeRoomPin} (${activeRoomName}) — tersimpan otomatis`
+      : "Buat atau gabung PIN untuk main real-time multi-perangkat";
+  }
+  if (pinActiveName) {
+    pinActiveName.textContent = inPin ? activeRoomName || `Ruang Higayon #${activeRoomPin}` : "Pulau Umum Bersama";
+  }
+  if (pinActiveBadge) {
+    pinActiveBadge.textContent = inPin
+      ? "Tersimpan di Ruang PIN · Real-time"
+      : "Pulau Umum · Real-time";
+  }
+  if (pinActiveCode) {
+    pinActiveCode.textContent = inPin ? activeRoomPin : "UMUM";
+  }
+  if (pinActiveActions) {
+    pinActiveActions.hidden = !inPin;
+  }
+  renderPinMembersList();
+  renderPinCreationsList();
+  renderCloudPinRooms();
+}
+
+function renderPinMembersList() {
+  if (!pinMembersList) return;
+  const localApp = engine?.getLocalAppearance?.() || {};
+  const localName =
+    (typeof localApp.name === "string" && localApp.name.trim()) ||
+    signedInUser?.displayName ||
+    "Anda";
+  const rows = [{ id: "self", name: `${localName} (Anda)`, self: true }];
+  for (const [pid, peer] of connectedPeers.entries()) {
+    rows.push({
+      id: pid,
+      name: (typeof peer?.name === "string" && peer.name.trim()) || "Peziarah",
+      self: false,
+    });
+  }
+  if (pinMembersCount) {
+    pinMembersCount.textContent = String(rows.length);
+  }
+  if (pinTransportBadge) {
+    const tr = mpClient?.getTransport?.();
+    pinTransportBadge.textContent =
+      tr === "ws" ? "Live WS" : tr === "http" ? "Live Sync" : "Menghubungkan…";
+  }
+  pinMembersList.innerHTML = "";
+  for (const row of rows) {
+    const li = document.createElement("li");
+    li.className = "pin-member-chip";
+    const dot = document.createElement("span");
+    dot.className = "pin-member-dot";
+    const span = document.createElement("span");
+    span.textContent = row.name;
+    li.appendChild(dot);
+    li.appendChild(span);
+    pinMembersList.appendChild(li);
+  }
+}
+
+function renderPinCreationsList() {
+  if (!pinCreationsSection || !pinCreationsList) return;
+  if (activeRoomPin === "PUBLIC") {
+    pinCreationsSection.hidden = true;
+    pinCreationsList.innerHTML = "";
+    return;
+  }
+  const list = Array.isArray(worldData?.creations)
+    ? worldData.creations.filter((c) => c && c.roomPin === activeRoomPin)
+    : [];
+  if (pinCreationsCount) {
+    pinCreationsCount.textContent = String(list.length);
+  }
+  pinCreationsList.innerHTML = "";
+  if (list.length === 0) {
+    pinCreationsSection.hidden = false;
+    const empty = document.createElement("span");
+    empty.className = "pin-dlg-sub";
+    empty.textContent = "Belum ada karya tambahan di PIN ini — klik + Add untuk membangun bersama!";
+    pinCreationsList.appendChild(empty);
+    return;
+  }
+  pinCreationsSection.hidden = false;
+  for (const c of list) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pin-focus-chip";
+    btn.textContent = c.name || "Karya Alkitab";
+    btn.addEventListener("click", () => {
+      pinDialog?.close();
+      engine?.focusCreationById?.(c.id);
+      showToast(`${c.name} — tersimpan di PIN ${activeRoomPin}`, 3600);
+    });
+    pinCreationsList.appendChild(btn);
+  }
+}
+
+function renderCloudPinRooms() {
+  if (!pinCloudRoomsSection || !pinCloudRoomsList) return;
+  if (!signedInUser || cloudPinRooms.length === 0) {
+    pinCloudRoomsSection.hidden = true;
+    pinCloudRoomsList.innerHTML = "";
+    return;
+  }
+  pinCloudRoomsSection.hidden = false;
+  pinCloudRoomsList.innerHTML = "";
+  for (const r of cloudPinRooms) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pin-focus-chip";
+    btn.textContent = `${r.pin} · ${r.name}`;
+    btn.addEventListener("click", () => {
+      void joinPinRoomFlow(r.pin, { allowRestoreIfMissing: true, fallbackName: r.name });
+    });
+    pinCloudRoomsList.appendChild(btn);
+  }
+}
+
+function applyMergedWorldSnapshot() {
+  const baseCreations = Array.isArray(serverWorldData?.creations) ? serverWorldData.creations : [];
+  if (serverWorldData?.roomName && activeRoomPin !== "PUBLIC") {
+    activeRoomName = serverWorldData.roomName;
+  } else if (activeRoomPin === "PUBLIC") {
+    activeRoomName = "Pulau Umum Bersama";
+  }
+
+  const merged = new Map();
+  for (const c of baseCreations) {
+    if (c && c.id) merged.set(c.id, c);
+  }
+  const targetPinKey = activeRoomPin === "PUBLIC" ? "" : activeRoomPin;
+  for (const c of cloudCreationsList) {
+    if (!c || !c.id) continue;
+    const cPin = normalizePinCode(c.roomPin || "");
+    const cPinKey = cPin === "PUBLIC" ? "" : cPin;
+    if (cPinKey === targetPinKey && !merged.has(c.id)) {
+      merged.set(c.id, c);
+    }
+  }
+  const creations = Array.from(merged.values());
+  if (activeRoomPin === "PUBLIC" && !myCreationId && signedInUser?.uid) {
+    const cloudMine = cloudCreationsList.find(
+      (c) => c.authorUid === signedInUser.uid && !c.roomPin,
+    );
+    if (cloudMine?.id) {
+      setMyCreationId(cloudMine.id);
+    }
+  }
+  worldData = {
+    ...(serverWorldData || {}),
+    creations,
+    myCreationId:
+      activeRoomPin === "PUBLIC"
+        ? (myCreationId || serverWorldData?.myCreationId || null)
+        : (serverWorldData?.myCreationId || null),
+  };
+  engine?.applyWorldSnapshot?.(worldData);
+  updatePinRoomUI();
+  if (!isOgCapture && uiState !== "building" && uiState !== "ready") {
+    if (activeRoomPin === "PUBLIC" && myCreationId && creations.some((c) => c.id === myCreationId)) {
+      uiState = "placed";
+    } else if (activeRoomPin !== "PUBLIC" && uiState === "placed") {
+      uiState = "idle";
+    }
+    syncDockUI();
+  }
+}
+
+function updateAuthButtonUI(user) {
+  signedInUser = user || null;
+  if (!authBtn || !authBtnLabel) return;
+  if (signedInUser) {
+    authBtn.classList.add("is-signed-in");
+    const shortName = (signedInUser.displayName || "Tersinkron").split(/\s+/)[0].slice(0, 14);
+    authBtnLabel.textContent = `${shortName} · Tersinkron`;
+    authBtn.title = `Masuk sebagai ${signedInUser.displayName || signedInUser.email} — klik untuk keluar`;
+  } else {
+    authBtn.classList.remove("is-signed-in");
+    authBtnLabel.textContent = "Masuk Google";
+    authBtn.title = "Masuk Google agar karya dan tokoh tersimpan di semua perangkat";
+  }
+}
+
+function renderNpcProximityCard(info) {
+  nearestNpcInfo = info || null;
+  if (!npcProximityCard) return;
+  if (!info || isOgCapture || npcDialog?.open || avatarDialog?.open) {
+    npcProximityCard.hidden = true;
+    return;
+  }
+  const prof = info.npcProfile || {};
+  if (npcProxName) npcProxName.textContent = prof.name || "Tokoh Alkitab";
+  if (npcProxLocation) npcProxLocation.textContent = info.buildingName || prof.locationName || "Higayon Island";
+  if (npcProxThought) npcProxThought.textContent = prof.thought ? `"${prof.thought}"` : "";
+  if (npcProxQuote) npcProxQuote.textContent = info.quote || info.contextQuote || "";
+  npcProximityCard.hidden = false;
+}
+
+function appendNpcDialogueMessage(role, text, isError = false) {
+  if (!npcDlgMessages) return null;
+  const bubble = document.createElement("div");
+  bubble.className = `npc-msg ${
+    isError ? "npc-msg-error" : role === "user" ? "npc-msg-user" : "npc-msg-npc"
+  }`;
+  bubble.textContent = text;
+  npcDlgMessages.appendChild(bubble);
+  npcDlgMessages.scrollTop = npcDlgMessages.scrollHeight;
+  return bubble;
+}
+
+function setNpcDialogueBusy(busy) {
+  npcChatBusy = Boolean(busy);
+  if (npcDlgSend) npcDlgSend.disabled = npcChatBusy;
+  if (npcDlgInput) npcDlgInput.disabled = npcChatBusy;
+  if (npcDlgChips) {
+    for (const btn of npcDlgChips.querySelectorAll("button")) {
+      btn.disabled = npcChatBusy;
+    }
+  }
+}
+
+async function submitNpcQuestion(rawQuestion) {
+  const question = String(rawQuestion || "").trim();
+  if (!question || !activeNpcDialogue || npcChatBusy) return;
+  const prof = activeNpcDialogue.npcProfile || {};
+  appendNpcDialogueMessage("user", question);
+  if (npcDlgInput) npcDlgInput.value = "";
+  setNpcDialogueBusy(true);
+  const waitingBubble = appendNpcDialogueMessage("npc", "Sedang merenung…");
+
+  try {
+    const res = await fetch("/api/npc-chat", {
+      method: "POST",
+      headers: buildVisitorHeaders({
+        "content-type": "application/json",
+        "x-meadow-client": "1",
+      }),
+      body: JSON.stringify({
+        npcName: prof.name || "Tokoh Alkitab",
+        roleTitle: prof.roleTitle || "Tokoh Alkitab",
+        locationName: activeNpcDialogue.buildingName || prof.locationName || "Higayon Island",
+        thought: prof.thought || "",
+        quote: activeNpcDialogue.quote || activeNpcDialogue.contextQuote || "",
+        question,
+        history: npcChatHistory.slice(-6),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.reply) {
+      if (waitingBubble) {
+        waitingBubble.className = "npc-msg npc-msg-error";
+        waitingBubble.textContent = data?.error || "Maaf, tokoh tidak dapat menjawab saat ini.";
+      }
+      return;
+    }
+    if (waitingBubble) {
+      waitingBubble.textContent = data.reply;
+    }
+    npcChatHistory.push({ role: "user", text: question });
+    npcChatHistory.push({ role: "npc", text: data.reply });
+  } catch {
+    if (waitingBubble) {
+      waitingBubble.className = "npc-msg npc-msg-error";
+      waitingBubble.textContent = "Gangguan jaringan saat menghubungi tokoh ini — coba lagi sebentar.";
+    }
+  } finally {
+    setNpcDialogueBusy(false);
+    npcDlgInput?.focus?.();
+  }
+}
+
+function openNpcDialogue(payload) {
+  if (isOgCapture || !payload?.npcProfile || !npcDialog) return;
+  const prof = payload.npcProfile;
+  const quoteText = payload.contextQuote || payload.quote || prof.quotes?.[0] || "";
+  const locText = payload.buildingName || prof.locationName || "Higayon Island";
+  activeNpcDialogue = {
+    npcProfile: prof,
+    buildingName: locText,
+    quote: quoteText,
+  };
+  npcChatHistory = [];
+  hoverCard.hidden = true;
+  if (npcProximityCard) npcProximityCard.hidden = true;
+  resetWalkJoystick();
+  engine?.releaseWalkPointerLock?.();
+
+  if (npcDlgName) npcDlgName.textContent = prof.name || "Tokoh Alkitab";
+  if (npcDlgRole) npcDlgRole.textContent = prof.roleTitle || "Tokoh Alkitab";
+  if (npcDlgMeta) npcDlgMeta.textContent = [locText, prof.era].filter(Boolean).join(" · ");
+  if (npcDlgThought) npcDlgThought.textContent = prof.thought || "";
+  if (npcDlgQuote) npcDlgQuote.textContent = quoteText;
+  if (npcDlgMessages) npcDlgMessages.innerHTML = "";
+  if (npcDlgChips) {
+    npcDlgChips.innerHTML = "";
+    const qs = Array.isArray(prof.suggestedQuestions) ? prof.suggestedQuestions.slice(0, 3) : [];
+    for (const q of qs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "npc-q-chip";
+      btn.textContent = q;
+      btn.addEventListener("click", () => {
+        void submitNpcQuestion(q);
+      });
+      npcDlgChips.appendChild(btn);
+    }
+  }
+  setNpcDialogueBusy(false);
+  if (!npcDialog.open) {
+    npcDialog.showModal();
+  }
+  queueMicrotask(() => npcDlgInput?.focus?.());
 }
 
 function renderActiveJobLabel() {
@@ -443,12 +905,372 @@ engine = createMeadowWorldEngine(
         syncActiveRegionPill(region.id);
       }
     },
+    onNpcProximity(info) {
+      renderNpcProximityCard(info);
+    },
+    onOpenNpcDialogue(payload) {
+      openNpcDialogue(payload);
+    },
     onTrafficIncident(incident) {
       void reportTrafficIncidentToObserver(incident);
     },
   },
   { ogMode: isOgCapture },
 );
+
+npcProxTalkBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (nearestNpcInfo) {
+    openNpcDialogue(nearestNpcInfo);
+  }
+  npcProxTalkBtn.blur();
+});
+
+npcDlgClose?.addEventListener("click", () => {
+  npcDialog?.close();
+});
+
+npcDialog?.addEventListener("close", () => {
+  activeNpcDialogue = null;
+  setNpcDialogueBusy(false);
+  if (nearestNpcInfo && !isOgCapture) {
+    renderNpcProximityCard(nearestNpcInfo);
+  }
+});
+
+npcDlgForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  void submitNpcQuestion(npcDlgInput?.value || "");
+});
+
+function showPinFormError(msg) {
+  if (!pinFormError) return;
+  pinFormError.textContent = msg;
+  pinFormError.hidden = false;
+}
+
+function hidePinFormError() {
+  if (pinFormError) pinFormError.hidden = true;
+}
+
+async function copyTextWithFeedback(text, okMessage) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    showToast(okMessage, 3200);
+  } catch {
+    showToast(`PIN aktif: ${activeRoomPin}`, 4000);
+  }
+}
+
+async function syncCloudPinBackupToServer(pin, roomName) {
+  if (!signedInUser || !pin || pin === "PUBLIC") return;
+  const cloudCreations = getCloudCreationsForPin(pin);
+  if (cloudCreations.length === 0) return;
+  try {
+    const res = await fetch("/api/pin/restore", {
+      method: "POST",
+      headers: buildVisitorHeaders({
+        "content-type": "application/json",
+        "x-meadow-client": "1",
+      }),
+      body: JSON.stringify({
+        pin,
+        roomName,
+        creations: cloudCreations,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok && data.world && data.addedCount > 0 && activeRoomPin === pin) {
+      serverWorldData = data.world;
+      applyMergedWorldSnapshot();
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function refreshCloudPinRoomsList() {
+  if (!signedInUser) {
+    cloudPinRooms = [];
+    renderCloudPinRooms();
+    return;
+  }
+  cloudPinRooms = await listMyCloudPinRooms();
+  renderCloudPinRooms();
+}
+
+async function createPinRoomFlow(roomNameInput) {
+  if (pinBusy) return;
+  hidePinFormError();
+  pinBusy = true;
+  if (pinCreateSubmit) pinCreateSubmit.disabled = true;
+  try {
+    const localApp = engine?.getLocalAppearance?.() || {};
+    const res = await fetch("/api/pin/create", {
+      method: "POST",
+      headers: buildVisitorHeaders({
+        "content-type": "application/json",
+        "x-meadow-client": "1",
+      }),
+      body: JSON.stringify({
+        name: String(roomNameInput || "").trim().slice(0, 48),
+        playerName: localApp.name || signedInUser?.displayName || "Peziarah",
+        appearance: localApp,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data?.visitorToken) storeVisitorToken(data.visitorToken);
+    if (!res.ok || !data?.ok || !data?.pin) {
+      showPinFormError(data?.error || "Gagal membuat PIN baru — coba lagi.");
+      return;
+    }
+
+    persistActiveRoomPin(data.pin);
+    activeRoomName = data.room?.name || `Ruang Higayon #${data.pin}`;
+    if (data.world) {
+      serverWorldData = data.world;
+    }
+    connectedPeers.clear();
+    mpClient?.setRoomPin?.(data.pin);
+    applyMergedWorldSnapshot();
+    if (pinCreateName) pinCreateName.value = "";
+    if (pinJoinInput) pinJoinInput.value = "";
+
+    if (signedInUser) {
+      void saveCloudPinRoom(data.pin, activeRoomName).then(() => refreshCloudPinRoomsList());
+      void saveCloudActivePin(data.pin, localApp);
+    }
+    showToast(`PIN ${data.pin} dibuat & tersimpan! Bagikan ke perangkat lain untuk main bersama.`, 5200);
+  } catch {
+    showPinFormError("Gangguan jaringan saat membuat PIN.");
+  } finally {
+    pinBusy = false;
+    if (pinCreateSubmit) pinCreateSubmit.disabled = false;
+  }
+}
+
+async function joinPinRoomFlow(rawPin, opts = {}) {
+  const cleanPin = normalizePinCode(rawPin);
+  if (cleanPin === "PUBLIC") {
+    showPinFormError("Masukkan kode PIN 4–8 huruf atau angka.");
+    return false;
+  }
+  if (pinBusy && !opts.allowDuringBoot) return false;
+  hidePinFormError();
+  pinBusy = true;
+  if (pinJoinSubmit) pinJoinSubmit.disabled = true;
+  try {
+    const localApp = engine?.getLocalAppearance?.() || {};
+    const hasCloudFallback =
+      Boolean(opts.allowRestoreIfMissing) || getCloudCreationsForPin(cleanPin).length > 0;
+    const res = await fetch("/api/pin/join", {
+      method: "POST",
+      headers: buildVisitorHeaders({
+        "content-type": "application/json",
+        "x-meadow-client": "1",
+      }),
+      body: JSON.stringify({
+        pin: cleanPin,
+        playerName: localApp.name || signedInUser?.displayName || "Peziarah",
+        appearance: localApp,
+        allowRestoreIfMissing: hasCloudFallback,
+        fallbackName: opts.fallbackName || undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data?.visitorToken) storeVisitorToken(data.visitorToken);
+    if (!res.ok || !data?.ok) {
+      if (!opts.silent) {
+        showPinFormError(data?.error || `PIN ${cleanPin} tidak ditemukan.`);
+      }
+      return false;
+    }
+
+    persistActiveRoomPin(data.pin);
+    activeRoomName = data.room?.name || `Ruang Higayon #${data.pin}`;
+    if (data.world) {
+      serverWorldData = data.world;
+    }
+    connectedPeers.clear();
+    mpClient?.setRoomPin?.(data.pin);
+    applyMergedWorldSnapshot();
+    if (pinJoinInput) pinJoinInput.value = "";
+
+    if (signedInUser) {
+      void saveCloudActivePin(data.pin, localApp);
+      void syncCloudPinBackupToServer(data.pin, activeRoomName);
+    }
+    if (!opts.silent) {
+      showToast(`Terhubung ke ${activeRoomName} (PIN ${data.pin}) secara real-time!`, 4600);
+    }
+    return true;
+  } catch {
+    if (!opts.silent) {
+      showPinFormError("Gangguan jaringan saat bergabung ke PIN.");
+    }
+    return false;
+  } finally {
+    pinBusy = false;
+    if (pinJoinSubmit) pinJoinSubmit.disabled = false;
+  }
+}
+
+async function leavePinRoomFlow() {
+  hidePinFormError();
+  persistActiveRoomPin("PUBLIC");
+  activeRoomName = "Pulau Umum Bersama";
+  connectedPeers.clear();
+  mpClient?.setRoomPin?.("PUBLIC");
+  if (signedInUser) {
+    void saveCloudActivePin("", engine?.getLocalAppearance?.());
+  }
+  try {
+    const res = await fetch("/api/world", { headers: buildVisitorHeaders() });
+    if (res.ok) {
+      serverWorldData = await res.json();
+      applyMergedWorldSnapshot();
+    }
+  } catch {
+    applyMergedWorldSnapshot();
+  }
+  showToast("Kembali ke Pulau Umum Bersama.", 3400);
+}
+
+pinBtn?.addEventListener("click", () => {
+  if (isOgCapture || !pinDialog) return;
+  pinBtn.blur();
+  hoverCard.hidden = true;
+  hidePinFormError();
+  resetWalkJoystick();
+  engine?.releaseWalkPointerLock?.();
+  updatePinRoomUI();
+  if (!pinDialog.open) {
+    pinDialog.showModal();
+  }
+  if (signedInUser) {
+    void refreshCloudPinRoomsList();
+  }
+});
+
+pinDlgClose?.addEventListener("click", () => {
+  pinDialog?.close();
+});
+
+pinCreateForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  void createPinRoomFlow(pinCreateName?.value || "");
+});
+
+pinJoinForm?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  void joinPinRoomFlow(pinJoinInput?.value || "");
+});
+
+pinCopyCodeBtn?.addEventListener("click", () => {
+  if (activeRoomPin === "PUBLIC") return;
+  void copyTextWithFeedback(activeRoomPin, `PIN ${activeRoomPin} berhasil disalin!`);
+});
+
+pinCopyLinkBtn?.addEventListener("click", () => {
+  if (activeRoomPin === "PUBLIC") return;
+  const inviteUrl = new URL(location.href);
+  inviteUrl.searchParams.set("pin", activeRoomPin);
+  void copyTextWithFeedback(inviteUrl.toString(), `Link undangan PIN ${activeRoomPin} disalin!`);
+});
+
+pinLeaveBtn?.addEventListener("click", () => {
+  void leavePinRoomFlow();
+});
+
+authBtn?.addEventListener("click", async () => {
+  if (isOgCapture) return;
+  authBtn.blur();
+  if (getSignedInUser()) {
+    await signOutGoogle();
+    showToast("Keluar dari akun Google. Karya lokal tetap aman.");
+    return;
+  }
+  try {
+    await signInWithGoogle();
+    showToast("Berhasil masuk Google! Karya & tokoh disinkronkan antar perangkat.");
+  } catch (err) {
+    if (err?.code !== "auth/popup-closed-by-user" && err?.code !== "auth/cancelled-popup-request") {
+      showToast("Gagal masuk Google — coba izinkan popup lalu ulangi.", 4600);
+    }
+  }
+});
+
+if (!isOgCapture) {
+  initFirebaseSync({
+    onAuthChange(user) {
+      updateAuthButtonUI(user);
+      if (user) {
+        const localMine =
+          activeRoomPin === "PUBLIC"
+            ? worldData?.creations?.find((c) => c.id === myCreationId && !c.roomPin)
+            : null;
+        if (localMine && !localMine.isCloudSynced) {
+          void saveCloudCreation(localMine, "public", "");
+        }
+        const localApp = engine?.getLocalAppearance?.();
+        if (localApp && Object.keys(localApp).length > 0) {
+          void saveCloudAvatar(localApp, activeRoomPin === "PUBLIC" ? "" : activeRoomPin);
+        }
+        if (activeRoomPin !== "PUBLIC") {
+          void saveCloudPinRoom(activeRoomPin, activeRoomName);
+          void syncCloudPinBackupToServer(activeRoomPin, activeRoomName);
+        }
+        void refreshCloudPinRoomsList();
+      } else {
+        cloudPinRooms = [];
+        renderCloudPinRooms();
+      }
+      applyMergedWorldSnapshot();
+    },
+    onSyncedCreations(list) {
+      cloudCreationsList = Array.isArray(list) ? list : [];
+      if (activeRoomPin !== "PUBLIC" && signedInUser) {
+        void syncCloudPinBackupToServer(activeRoomPin, activeRoomName);
+      }
+      applyMergedWorldSnapshot();
+    },
+    onSyncedAvatar(appearance) {
+      if (appearance && typeof appearance === "object" && Object.keys(appearance).length > 0) {
+        engine?.setLocalAppearance?.(appearance);
+        characterBuilder?.setAppearance?.(appearance);
+        syncAvatarSwatchDot(appearance);
+        renderPinMembersList();
+      }
+    },
+    onSyncedActivePin(syncedPin) {
+      const cleanSynced = normalizePinCode(syncedPin);
+      if (
+        cleanSynced !== "PUBLIC" &&
+        activeRoomPin === "PUBLIC" &&
+        normalizePinCode(urlParams.get("pin")) === "PUBLIC"
+      ) {
+        void joinPinRoomFlow(cleanSynced, {
+          silent: true,
+          allowRestoreIfMissing: true,
+        });
+      }
+    },
+    onSyncError() {
+      // Handled gracefully with local fallback
+    },
+  });
+}
 
 regionButtons.forEach((btn) => {
   btn.addEventListener("click", (e) => {
@@ -491,6 +1313,9 @@ characterBuilder = createCharacterBuilderController({
     engine?.setLocalAppearance?.(app);
     syncAvatarSwatchDot(app);
     mpClient?.sendProfile(app);
+    if (getSignedInUser()) {
+      void saveCloudAvatar(app);
+    }
   },
 });
 
@@ -659,7 +1484,7 @@ function syncDockUI() {
   readyGotoBtn.hidden = true;
   locateMineBtn.hidden = true;
 
-  if (myCreationId && uiState !== "ready") {
+  if (activeRoomPin === "PUBLIC" && myCreationId && uiState !== "ready") {
     uiState = "placed";
   }
 
@@ -714,7 +1539,9 @@ async function pollActiveJob() {
   if (!activeJob || jobPollInFlight) return;
   jobPollInFlight = true;
   try {
-    const res = await fetch(`/api/job?id=${encodeURIComponent(activeJob.jobId)}`, {
+    const pinQuery =
+      activeRoomPin !== "PUBLIC" ? `&pin=${encodeURIComponent(activeRoomPin)}` : "";
+    const res = await fetch(`/api/job?id=${encodeURIComponent(activeJob.jobId)}${pinQuery}`, {
       headers: buildVisitorHeaders(),
     });
     if (!res.ok) return;
@@ -727,15 +1554,25 @@ async function pollActiveJob() {
       stopJobTracking();
       sculptBtn.disabled = false;
       if (data.world) {
-        worldData = data.world;
-        engine.applyWorldSnapshot(worldData);
+        serverWorldData = data.world;
       }
       if (data.feeds) {
         engine.applyLiveFeeds(data.feeds);
       }
-      myCreationId = job.creationId || data.world?.myCreationId || myCreationId;
+      setMyCreationId(job.creationId || data.world?.myCreationId || myCreationId);
+      applyMergedWorldSnapshot();
       readyCreation =
         job.creation || worldData?.creations?.find((c) => c.id === myCreationId) || null;
+      if (readyCreation) {
+        if (getSignedInUser()) {
+          const pinTag = activeRoomPin !== "PUBLIC" ? activeRoomPin : "";
+          void saveCloudCreation(readyCreation, pinTag ? "private" : "public", pinTag);
+        } else if (activeRoomPin !== "PUBLIC") {
+          showToast(`"${readyCreation.name}" tersimpan otomatis di PIN ${activeRoomPin}!`, 4800);
+        } else {
+          showToast("Karya selesai! Masuk Google atau buat PIN agar tersimpan di perangkat lain.", 5600);
+        }
+      }
       uiState = "ready";
       syncDockUI();
       return;
@@ -745,7 +1582,7 @@ async function pollActiveJob() {
       stopJobTracking();
       sculptBtn.disabled = false;
       if (job.creationId) {
-        myCreationId = job.creationId;
+        setMyCreationId(job.creationId);
         uiState = "placed";
         syncDockUI();
         return;
@@ -788,7 +1625,7 @@ addBtn.addEventListener("click", () => {
   if (engine.isFirstPerson()) {
     engine.setDragMode("pan");
   }
-  if (myCreationId) {
+  if (activeRoomPin === "PUBLIC" && myCreationId) {
     uiState = "placed";
     syncDockUI();
     return;
@@ -823,6 +1660,10 @@ window.addEventListener("keydown", (e) => {
       characterBuilder?.isOpen?.() ||
       (avatarDialog &&
         (avatarDialog.open || (e.target instanceof Node && avatarDialog.contains(e.target)))) ||
+      (npcDialog &&
+        (npcDialog.open || (e.target instanceof Node && npcDialog.contains(e.target)))) ||
+      (pinDialog &&
+        (pinDialog.open || (e.target instanceof Node && pinDialog.contains(e.target)))) ||
       performance.now() - lastAvatarDialogCloseMs < 80
     ) {
       return;
@@ -851,12 +1692,13 @@ worldCanvas.addEventListener("pointerleave", () => {
 });
 
 readyGotoBtn.addEventListener("click", () => {
-  if (!myCreationId) return;
+  const focusId = readyCreation?.id || myCreationId;
+  if (!focusId) return;
   hoverCard.hidden = true;
-  uiState = "placed";
+  uiState = activeRoomPin === "PUBLIC" ? "placed" : "idle";
   syncDockUI();
-  engine.focusCreationById(myCreationId);
-  const mine = worldData?.creations?.find((c) => c.id === myCreationId) || readyCreation;
+  engine.focusCreationById(focusId);
+  const mine = worldData?.creations?.find((c) => c.id === focusId) || readyCreation;
   if (mine) {
     const desc = mine.description || mine.behavior?.statusLine || "";
     showToast(desc ? `${mine.name} — ${desc}` : mine.name, 4600);
@@ -1008,6 +1850,7 @@ sculptBtn.addEventListener("click", async () => {
         imageDataUrl: selectedImageDataUrl || undefined,
         x: spotX,
         z: spotZ,
+        ...(activeRoomPin !== "PUBLIC" ? { roomPin: activeRoomPin } : {}),
       }),
     });
     const data = await res.json();
@@ -1015,7 +1858,7 @@ sculptBtn.addEventListener("click", async () => {
 
     if (!res.ok || !data.ok) {
       sculptBtn.disabled = false;
-      if (data.alreadyPlaced && data.myCreationId) {
+      if (activeRoomPin === "PUBLIC" && data.alreadyPlaced && data.myCreationId) {
         myCreationId = data.myCreationId;
         uiState = "placed";
         syncDockUI();
@@ -1034,11 +1877,15 @@ sculptBtn.addEventListener("click", async () => {
 
     // Direct synchronous fallback if ever returned
     sculptBtn.disabled = false;
-    worldData = data.world;
-    myCreationId = data.creation.id;
+    serverWorldData = data.world;
+    setMyCreationId(data.creation.id);
     readyCreation = data.creation;
     if (data.feeds) engine.applyLiveFeeds(data.feeds);
-    engine.applyWorldSnapshot(worldData);
+    applyMergedWorldSnapshot();
+    if (readyCreation && getSignedInUser()) {
+      const pinTag = activeRoomPin !== "PUBLIC" ? activeRoomPin : "";
+      void saveCloudCreation(readyCreation, pinTag ? "private" : "public", pinTag);
+    }
     uiState = "ready";
     syncDockUI();
   } catch {
@@ -1072,18 +1919,24 @@ async function refreshLiveFeeds() {
 async function refreshDailyEligibility() {
   if (isOgCapture || uiState === "building" || uiState === "ready") return;
   try {
-    const res = await fetch("/api/world", {
+    const worldUrl =
+      activeRoomPin !== "PUBLIC"
+        ? `/api/world?pin=${encodeURIComponent(activeRoomPin)}`
+        : "/api/world";
+    const res = await fetch(worldUrl, {
       headers: buildVisitorHeaders(),
     });
     if (!res.ok) return;
     const latest = await res.json();
     if (latest?.visitorToken) storeVisitorToken(latest.visitorToken);
-    worldData = latest;
-    myCreationId = latest.myCreationId || null;
-    engine.applyWorldSnapshot(worldData);
-    if (latest.myActiveJob && !myCreationId) {
+    serverWorldData = latest;
+    if (latest.myCreationId && activeRoomPin === "PUBLIC") {
+      setMyCreationId(latest.myCreationId);
+    }
+    applyMergedWorldSnapshot();
+    if (latest.myActiveJob && (activeRoomPin !== "PUBLIC" || !myCreationId)) {
       startTrackingJob(latest.myActiveJob);
-    } else if (!myCreationId && uiState === "placed") {
+    } else if (activeRoomPin === "PUBLIC" && !myCreationId && uiState === "placed") {
       uiState = "idle";
       syncDockUI();
     }
@@ -1129,11 +1982,10 @@ function handleWorldMessage(msg) {
   }
 
   if ((msg.type === "creation_placed" || msg.type === "world_updated") && msg.world) {
-    worldData = {
-      ...msg.world,
-      myCreationId,
-    };
-    engine.applyWorldSnapshot(worldData);
+    const msgPin = normalizePinCode(msg.roomPin || msg.world?.roomPin || "PUBLIC");
+    if (msgPin !== activeRoomPin) return;
+    serverWorldData = msg.world;
+    applyMergedWorldSnapshot();
     if (uiState === "building" && activeJob) {
       pollActiveJob();
     } else if (uiState === "placed" || uiState === "ready") {
@@ -1147,7 +1999,9 @@ function handleWorldMessage(msg) {
       msg.creation.id !== myCreationId &&
       uiState !== "building"
     ) {
-      showToast(`Someone added "${msg.creation.name}" to GeminIsland!`, 4200);
+      const label =
+        activeRoomPin !== "PUBLIC" ? `ruang PIN ${activeRoomPin}` : "Higayon Island";
+      showToast(`Seseorang menambahkan "${msg.creation.name}" ke ${label}!`, 4200);
     }
   }
 }
@@ -1157,37 +2011,58 @@ if (!isOgCapture) {
     multiplayerEnabled: !isOgCapture,
     getLocalPose: () => engine?.getLocalMultiplayerPose?.(),
     getLocalProfile: () => engine?.getLocalAppearance?.(),
+    getRoomPin: () => activeRoomPin,
     getExtraHeaders: () => buildVisitorHeaders(),
     onWorldMessage: handleWorldMessage,
     onWelcome(msg) {
-      engine?.syncMultiplayerWelcome?.(msg?.players || []);
+      connectedPeers.clear();
+      const players = Array.isArray(msg?.players) ? msg.players : [];
+      for (const p of players) {
+        if (p?.id) connectedPeers.set(p.id, p);
+      }
+      engine?.syncMultiplayerWelcome?.(players);
       if (typeof msg?.onlineCount === "number") {
         updateOnlinePill(msg.onlineCount);
       }
+      renderPinMembersList();
     },
     onPeerJoin(player, msg) {
+      if (player?.id) connectedPeers.set(player.id, player);
       engine?.upsertRemotePlayer?.(player);
       if (typeof msg?.onlineCount === "number") {
         updateOnlinePill(msg.onlineCount);
       }
+      renderPinMembersList();
     },
     onPeerPose(poseMsg) {
       engine?.updateRemotePlayerPose?.(poseMsg);
     },
     onPeerProfile(profileMsg) {
+      if (profileMsg?.id && connectedPeers.has(profileMsg.id)) {
+        const prev = connectedPeers.get(profileMsg.id);
+        connectedPeers.set(profileMsg.id, {
+          ...prev,
+          name: profileMsg.name || prev.name,
+          appearance: profileMsg.appearance || prev.appearance,
+        });
+        renderPinMembersList();
+      }
       engine?.updateRemotePlayerProfile?.(profileMsg);
     },
     onPeerEmote(emoteMsg) {
       engine?.triggerRemotePlayerEmote?.(emoteMsg);
     },
     onPeerLeave(id, msg) {
+      if (id) connectedPeers.delete(id);
       engine?.removeRemotePlayer?.(id);
       if (typeof msg?.onlineCount === "number") {
         updateOnlinePill(msg.onlineCount);
       }
+      renderPinMembersList();
     },
     onOnlineCountChange(count) {
       updateOnlinePill(count);
+      renderPinMembersList();
     },
   });
 }
@@ -1195,21 +2070,47 @@ if (!isOgCapture) {
 window.__geminIslandMp = mpClient;
 
 async function initWorld() {
+  updatePinRoomUI();
+  if (!isOgCapture && activeRoomPin !== "PUBLIC") {
+    const joinedOk = await joinPinRoomFlow(activeRoomPin, {
+      silent: true,
+      allowDuringBoot: true,
+      allowRestoreIfMissing: getCloudCreationsForPin(activeRoomPin).length > 0,
+    });
+    if (joinedOk) {
+      showToast(`Terhubung kembali ke PIN ${activeRoomPin} (${activeRoomName})`, 4000);
+      refreshLiveFeeds();
+      setInterval(refreshLiveFeeds, 90_000);
+      setInterval(refreshDailyEligibility, 10 * 60_000);
+      return;
+    }
+    persistActiveRoomPin("PUBLIC");
+    activeRoomName = "Pulau Umum Bersama";
+    mpClient?.setRoomPin?.("PUBLIC");
+    showToast("PIN sebelumnya tidak ditemukan — kembali ke Pulau Umum.", 4200);
+  }
+
   try {
     const res = await fetch("/api/world", {
       headers: buildVisitorHeaders(),
     });
     if (res.ok) {
-      worldData = await res.json();
-      if (worldData?.visitorToken) storeVisitorToken(worldData.visitorToken);
-      myCreationId = worldData.myCreationId || myCreationId || null;
-      engine.applyWorldSnapshot(worldData);
+      serverWorldData = await res.json();
+      if (serverWorldData?.visitorToken) storeVisitorToken(serverWorldData.visitorToken);
+      if (serverWorldData?.myCreationId && activeRoomPin === "PUBLIC") {
+        setMyCreationId(serverWorldData.myCreationId);
+      }
+      applyMergedWorldSnapshot();
       if (!isOgCapture) {
-        if (myCreationId) {
+        if (
+          activeRoomPin === "PUBLIC" &&
+          myCreationId &&
+          worldData?.creations?.some((c) => c.id === myCreationId)
+        ) {
           uiState = "placed";
           syncDockUI();
-        } else if (worldData.myActiveJob) {
-          startTrackingJob(worldData.myActiveJob);
+        } else if (serverWorldData?.myActiveJob) {
+          startTrackingJob(serverWorldData.myActiveJob);
         } else {
           uiState = "idle";
           syncDockUI();

@@ -239,21 +239,21 @@
     {
       "id": "c-mvm7qli8-4h2k",
       "name": "Bait Suci Salomo",
-      "description": "Bait Allah megah dari batu putih, kayu aras Libanon, dan tiang tembaga Yakhin serta Boaz (1 Raja-raja 6).",
+      "description": "Bait Allah megah berukuran raksasa dari batu marmer putih, kayu aras Libanon, emas murni, serta dua tiang tembaga Yakhin dan Boaz (1 Raja-raja 6).",
       "category": "building",
-      "scaleClass": "large",
-      "x": -30.5,
-      "z": -31,
-      "yaw": 1.571,
+      "scaleClass": "colossal",
+      "x": 56,
+      "z": 84,
+      "yaw": 3.141592653589793,
       "blueprint": {
         "version": 1,
         "name": "Bait Suci Salomo",
-        "description": "Bait Allah megah dari batu putih, kayu aras Libanon, dan tiang tembaga Yakhin serta Boaz (1 Raja-raja 6).",
+        "description": "Bait Allah megah berukuran raksasa dari batu marmer putih, kayu aras Libanon, emas murni, serta dua tiang tembaga Yakhin dan Boaz (1 Raja-raja 6).",
         "category": "building",
-        "scaleClass": "large",
+        "scaleClass": "colossal",
         "palette": {
-          "marble": "#f4efe2",
-          "limestone": "#e5dac1",
+          "marble": "#f5f0e3",
+          "limestone": "#e8dec6",
           "limestoneDark": "#c7b899",
           "cedar": "#8c5630",
           "gold": "#f4c44e",
@@ -264,33 +264,55 @@
         "ops": [
           {
             "op": "roundedBox",
-            "x0": -13,
+            "x0": -16,
             "y0": 0,
-            "z0": -12,
-            "x1": 13,
-            "y1": 14,
-            "z1": 11,
+            "z0": -16,
+            "x1": 16,
+            "y1": 20,
+            "z1": 12,
             "radius": 1,
             "color": "marble"
           },
           {
             "op": "box",
-            "x0": -14,
-            "y0": 14,
-            "z0": -13,
-            "x1": 14,
-            "y1": 16,
-            "z1": 12,
+            "x0": -21,
+            "y0": 0,
+            "z0": -14,
+            "x1": -16,
+            "y1": 12,
+            "z1": 10,
+            "color": "limestone",
+            "mirrorX": true
+          },
+          {
+            "op": "box",
+            "x0": -22,
+            "y0": 12,
+            "z0": -15,
+            "x1": -16,
+            "y1": 14,
+            "z1": 11,
+            "color": "cedar",
+            "mirrorX": true
+          },
+          {
+            "op": "box",
+            "x0": -17,
+            "y0": 20,
+            "z0": -17,
+            "x1": 17,
+            "y1": 22,
+            "z1": 13,
             "color": "gold"
           },
           {
             "op": "roofGable",
-            "x0": -13,
-            "yBase": 16,
-            "z0": -12,
-            "x1": 13,
-            "z1": 11,
-            "rise": 4,
+            "x0": -16,
+            "yBase": 22,
+            "z0": -16,
+            "x1": 16,
+            "z1": 12,
+            "rise": 7,
             "axis": "x",
             "color": "cedar",
             "trim": "gold"
@@ -298,85 +320,138 @@
           {
             "op": "cylinder",
             "axis": "y",
-            "cx": -6,
+            "cx": -8,
             "y0": 0,
-            "y1": 14,
-            "cz": 13,
-            "radius": 1.3,
+            "y1": 20,
+            "cz": 15,
+            "radius": 2,
             "color": "bronze"
           },
           {
             "op": "cylinder",
             "axis": "y",
-            "cx": 6,
+            "cx": 8,
             "y0": 0,
-            "y1": 14,
-            "cz": 13,
-            "radius": 1.3,
+            "y1": 20,
+            "cz": 15,
+            "radius": 2,
             "color": "bronze"
           },
           {
             "op": "sphere",
-            "cx": -6,
-            "cy": 15,
-            "cz": 13,
-            "rx": 1.6,
-            "ry": 1.2,
-            "rz": 1.6,
+            "cx": -8,
+            "cy": 21.5,
+            "cz": 15,
+            "rx": 2.5,
+            "ry": 1.9,
+            "rz": 2.5,
             "color": "gold"
           },
           {
             "op": "sphere",
-            "cx": 6,
-            "cy": 15,
-            "cz": 13,
-            "rx": 1.6,
-            "ry": 1.2,
-            "rz": 1.6,
+            "cx": 8,
+            "cy": 21.5,
+            "cz": 15,
+            "rx": 2.5,
+            "ry": 1.9,
+            "rz": 2.5,
             "color": "gold"
+          },
+          {
+            "op": "cylinder",
+            "axis": "y",
+            "cx": -15,
+            "y0": 0,
+            "y1": 4,
+            "cz": 15,
+            "radius": 2.2,
+            "color": "bronze"
+          },
+          {
+            "op": "box",
+            "x0": 13,
+            "y0": 0,
+            "z0": 13,
+            "x1": 18,
+            "y1": 4,
+            "z1": 18,
+            "color": "bronze"
+          },
+          {
+            "op": "box",
+            "x0": 14,
+            "y0": 4,
+            "z0": 14,
+            "x1": 17,
+            "y1": 5,
+            "z1": 17,
+            "color": "glow",
+            "emit": 0.9
+          },
+          {
+            "op": "stairs",
+            "x0": -4,
+            "y0": 0,
+            "z0": 15,
+            "steps": 3,
+            "width": 8,
+            "dir": "-z",
+            "color": "limestone"
           },
           {
             "op": "arch",
             "cx": 0,
             "y0": 0,
-            "cz": 11,
-            "halfSpan": 3,
-            "height": 8,
+            "cz": 12,
+            "halfSpan": 5,
+            "height": 13,
             "depth": 2,
             "axis": "z",
-            "color": "glow"
-          },
-          {
-            "op": "box",
-            "x0": -2,
-            "y0": 0,
-            "z0": 10,
-            "x1": 2,
-            "y1": 5,
-            "z1": 11,
-            "color": "glow",
-            "emit": 0.9
-          },
-          {
-            "op": "box",
-            "x0": -13,
-            "y0": 3,
-            "z0": -2,
-            "x1": -12,
-            "y1": 8,
-            "z1": 0,
-            "color": "glow",
-            "emit": 0.75,
-            "mirrorX": true
+            "color": "gold"
           },
           {
             "op": "box",
             "x0": -3,
-            "y0": 3,
-            "z0": -12,
+            "y0": 0,
+            "z0": 11,
             "x1": 3,
-            "y1": 7,
-            "z1": -11,
+            "y1": 9,
+            "z1": 12,
+            "color": "glow",
+            "emit": 0.95
+          },
+          {
+            "op": "box",
+            "x0": -16,
+            "y0": 12,
+            "z0": -8,
+            "x1": -15,
+            "y1": 18,
+            "z1": -5,
+            "color": "glow",
+            "emit": 0.8,
+            "mirrorX": true
+          },
+          {
+            "op": "box",
+            "x0": -16,
+            "y0": 12,
+            "z0": 1,
+            "x1": -15,
+            "y1": 18,
+            "z1": 4,
+            "color": "glow",
+            "emit": 0.8,
+            "mirrorX": true
+          },
+          {
+            "op": "box",
+            "x0": -6,
+            "y0": 6,
+            "z0": -16,
+            "x1": 6,
+            "y1": 15,
+            "z1": -15,
             "color": "crimson"
           }
         ],
@@ -384,12 +459,12 @@
           {
             "name": "sacred-menorah-flame",
             "kind": "bob",
-            "speed": 3.2,
+            "speed": 3,
             "amp": 0.25,
             "phase": 0,
             "pivot": [
               0,
-              21.5,
+              32.5,
               0
             ],
             "ops": [
@@ -398,9 +473,9 @@
                 "cx": 0,
                 "cy": 0,
                 "cz": 0,
-                "rx": 1.1,
-                "ry": 1.4,
-                "rz": 1.1,
+                "rx": 1.5,
+                "ry": 2,
+                "rz": 1.5,
                 "color": "glow",
                 "emit": 1.25
               }
@@ -408,17 +483,17 @@
           }
         ],
         "stats": {
-          "voxels": 12060,
-          "footprintX": 28,
-          "footprintZ": 27,
-          "maxY": 23
+          "voxels": 29332,
+          "footprintX": 44,
+          "footprintZ": 35,
+          "maxY": 35
         }
       },
       "behavior": {
         "type": "landmark",
-        "facingYaw": 1.571,
-        "activity": "menyala hangat dengan kaki dian emas dan mezbah ukupan",
-        "statusLine": "Bait Suci Salomo — rumah doa bagi segala bangsa"
+        "facingYaw": 3.141592653589793,
+        "activity": "pelataran megah Bait Suci Salomo menyala hangat dengan kaki dian emas dan mezbah ukupan",
+        "statusLine": "Bait Suci Salomo — bait agung rumah doa bagi segala bangsa"
       },
       "integratedLevel": 2,
       "createdAt": 1792835116640,
@@ -437,8 +512,8 @@
       "creatorPrompt": "Waterfall",
       "category": "prop",
       "scaleClass": "colossal",
-      "x": -114,
-      "z": -114,
+      "x": -106,
+      "z": -106,
       "yaw": 0.7854,
       "blueprint": {
         "version": 1,
@@ -1231,7 +1306,7 @@
         ],
         "liveFeed": {
           "kind": "weather",
-          "place": "GeminIsland",
+          "place": "Higayon Island",
           "lat": -33.87,
           "lon": 151.21
         },
@@ -5753,16 +5828,16 @@
       "name": "Kota Kudus Yerusalem Baru",
       "description": "Kota kudus berlapiskan permata dan dua belas pintu gerbang mutiara yang turun dari surga (Wahyu 21).",
       "creatorPrompt": "biblical_story_building_v1",
-      "category": "aircraft",
+      "category": "building",
       "scaleClass": "colossal",
-      "x": 127.7,
-      "z": 115,
-      "yaw": 0,
+      "x": 94,
+      "z": 96,
+      "yaw": -0.8,
       "blueprint": {
         "version": 1,
         "name": "Kota Kudus Yerusalem Baru",
         "description": "Kota kudus berlapiskan permata dan dua belas pintu gerbang mutiara yang turun dari surga (Wahyu 21).",
-        "category": "aircraft",
+        "category": "building",
         "scaleClass": "colossal",
         "palette": {
           "pearl": "#fcfaf5",
@@ -5859,61 +5934,10 @@
         }
       },
       "behavior": {
-        "type": "fly_circle",
-        "speed": 6.8,
-        "altitude": 32,
-        "centerX": 115,
-        "centerZ": 62,
-        "radius": 55,
-        "waypoints": [
-          [
-            127.7,
-            32,
-            115
-          ],
-          [
-            135,
-            30,
-            67.9
-          ],
-          [
-            128.8,
-            30,
-            45.6
-          ],
-          [
-            104,
-            31,
-            46
-          ],
-          [
-            88,
-            29,
-            21
-          ],
-          [
-            62,
-            29,
-            6.5
-          ],
-          [
-            52.7,
-            29,
-            81.1
-          ],
-          [
-            91.2,
-            30,
-            132
-          ],
-          [
-            110.1,
-            31,
-            77.6
-          ]
-        ],
-        "statusLine": "Yerusalem Baru — kota kudus dengan gerbang mutiara di langit",
-        "activity": "memancarkan kemuliaan terang surgawi di angkasa timur"
+        "type": "landmark",
+        "facingYaw": -0.8,
+        "activity": "berdiri kudus dengan dua belas pintu mutiara (Wahyu 21)",
+        "statusLine": "Kota Kudus Yerusalem Baru — berlapiskan permata dan emas murni"
       },
       "integratedLevel": 2,
       "createdAt": 1793032392147
@@ -8302,16 +8326,16 @@
       "name": "Tiang Awan & Tiang Api Sinai",
       "description": "Tanda penyertaan Tuhan yang menuntun bangsa Israel melintasi padang gurun siang dan malam (Keluaran 13).",
       "creatorPrompt": "biblical_story_building_v1",
-      "category": "aircraft",
+      "category": "building",
       "scaleClass": "colossal",
-      "x": -126.6,
-      "z": -126.6,
-      "yaw": 0,
+      "x": -114,
+      "z": -76,
+      "yaw": 0.5,
       "blueprint": {
         "version": 1,
         "name": "Tiang Awan & Tiang Api Sinai",
         "description": "Tanda penyertaan Tuhan yang menuntun bangsa Israel melintasi padang gurun siang dan malam (Keluaran 13).",
-        "category": "aircraft",
+        "category": "building",
         "scaleClass": "colossal",
         "palette": {
           "limestone": "#dcd3be",
@@ -8422,56 +8446,10 @@
         "lon": 151.209
       },
       "behavior": {
-        "type": "fly_circle",
-        "speed": 7.2,
-        "altitude": 32,
-        "centerX": -78,
-        "centerZ": -90,
-        "radius": 55,
-        "waypoints": [
-          [
-            -126.6,
-            32,
-            -126.6
-          ],
-          [
-            -90.4,
-            31,
-            -135
-          ],
-          [
-            -20.5,
-            31,
-            -130.5
-          ],
-          [
-            0,
-            32,
-            -126
-          ],
-          [
-            -20,
-            30,
-            -94
-          ],
-          [
-            -78.2,
-            31,
-            -94.7
-          ],
-          [
-            -98,
-            30,
-            -34
-          ],
-          [
-            -123.6,
-            31,
-            -28.7
-          ]
-        ],
-        "statusLine": "Tiang Awan & Tiang Api — penuntun perjalanan Keluaran",
-        "activity": "melayang agung menuntun perjalanan di atas perbatasan barat laut"
+        "type": "landmark",
+        "facingYaw": 0.5,
+        "activity": "menyala kudus di atas mezbah batu Keluaran",
+        "statusLine": "Tiang Awan & Tiang Api Sinai — penuntun perjalanan Keluaran"
       },
       "integratedLevel": 2,
       "createdAt": 1793061166590
@@ -9867,16 +9845,16 @@
       "name": "Kereta Berapi Nabi Elia",
       "description": "Kereta berapi dan kuda berapi yang menjemput Nabi Elia naik ke surga (2 Raja-raja 2).",
       "creatorPrompt": "biblical_story_building_v1",
-      "category": "aircraft",
+      "category": "building",
       "scaleClass": "colossal",
-      "x": -44.1,
-      "z": -140.4,
-      "yaw": 0,
+      "x": -44,
+      "z": -124,
+      "yaw": 0.2,
       "blueprint": {
         "version": 1,
         "name": "Kereta Berapi Nabi Elia",
         "description": "Kereta berapi dan kuda berapi yang menjemput Nabi Elia naik ke surga (2 Raja-raja 2).",
-        "category": "aircraft",
+        "category": "building",
         "scaleClass": "colossal",
         "palette": {
           "mudbrick": "#b87449",
@@ -9981,56 +9959,10 @@
         "lon": 151.209
       },
       "behavior": {
-        "type": "fly_circle",
-        "speed": 7.6,
-        "altitude": 29,
-        "centerX": 15,
-        "centerZ": 0,
-        "radius": 55,
-        "waypoints": [
-          [
-            -44.1,
-            29,
-            -135
-          ],
-          [
-            0,
-            30,
-            -126
-          ],
-          [
-            48.3,
-            29,
-            -135
-          ],
-          [
-            101.2,
-            28,
-            -17.5
-          ],
-          [
-            67.5,
-            30,
-            128.6
-          ],
-          [
-            42.8,
-            27,
-            14.9
-          ],
-          [
-            -30.5,
-            28,
-            -31
-          ],
-          [
-            -78.2,
-            29,
-            -94.7
-          ]
-        ],
-        "statusLine": "Kereta Berapi Nabi Elia di langit utara",
-        "activity": "melintas bercahaya di langit utara membawa pesan iman"
+        "type": "landmark",
+        "facingYaw": 0.2,
+        "activity": "menara peringatan pengangkatan Nabi Elia dengan api kudus",
+        "statusLine": "Monumen Kereta Berapi Nabi Elia — saksi iman dan kuasa Tuhan"
       },
       "integratedLevel": 2,
       "createdAt": 1793231640732
@@ -10948,7 +10880,7 @@
       "category": "building",
       "scaleClass": "large",
       "x": -53.5,
-      "z": 162.4,
+      "z": 146,
       "yaw": -2.356,
       "blueprint": {
         "version": 1,
@@ -17936,12 +17868,12 @@
       "kind": "cobblestone",
       "points": [
         [
-          -24.9,
-          -31.3
+          56,
+          72.5
         ],
         [
-          -20.9,
-          -31.6
+          56,
+          59.5
         ]
       ]
     },

@@ -99,6 +99,60 @@ export const BIBLICAL_REGIONS = Object.freeze([
     walkZ: 212,
     walkYaw: Math.PI,
   }),
+  Object.freeze({
+    id: "sinai",
+    name: "Padang Gurun Sinai & Horeb",
+    shortLabel: "Sinai & Horeb",
+    subtitle: "Gunung Horeb, Semak Berapi & Kemah Suci Sinai",
+    cx: 226,
+    cz: -226,
+    rx: 58,
+    rz: 58,
+    exp: 2.8,
+    warpPhase: 1.7,
+    focusX: 226,
+    focusZ: -226,
+    focusZoom: 1.0,
+    walkX: 192,
+    walkZ: -192,
+    walkYaw: -Math.PI * 0.75,
+  }),
+  Object.freeze({
+    id: "ninewe",
+    name: "Pesisir Tarsis & Ninewe",
+    shortLabel: "Ninewe & Tarsis",
+    subtitle: "Istana Pertobatan Ninewe, Seruan Yunus & Pohon Jarak",
+    cx: -226,
+    cz: 226,
+    rx: 58,
+    rz: 58,
+    exp: 2.8,
+    warpPhase: 3.1,
+    focusX: -226,
+    focusZ: 226,
+    focusZoom: 1.0,
+    walkX: -192,
+    walkZ: 192,
+    walkYaw: Math.PI * 0.25,
+  }),
+  Object.freeze({
+    id: "hebron",
+    name: "Betel, Hebron & Mamre",
+    shortLabel: "Betel & Hebron",
+    subtitle: "Tangga Surga Betel, Perkemahan Mamre & Sumur Ribka",
+    cx: -226,
+    cz: -226,
+    rx: 58,
+    rz: 58,
+    exp: 2.8,
+    warpPhase: 4.4,
+    focusX: -226,
+    focusZ: -226,
+    focusZoom: 1.0,
+    walkX: -192,
+    walkZ: -192,
+    walkYaw: Math.PI * 0.75,
+  }),
 ]);
 
 export function getRegionById(id) {
@@ -189,46 +243,76 @@ export function getArchipelagoGroundHeight(x, z) {
   return beachY * (1 - info.cliffFactor * 0.72) + terracedCliff * (info.cliffFactor * 0.72);
 }
 
-// 4 Stone & Cedar Causeway Bridges connecting Yerusalem (0,0) to the 4 Jesus-era regions
+// 7 Stone & Cedar Causeway Bridges connecting Yerusalem (0,0) to all 7 Biblical regions
 export const REGION_BRIDGES = Object.freeze([
   Object.freeze({
     id: "bridge-galilea",
     regionId: "galilea",
     label: "Jembatan Laut Galilea",
-    axis: "x",
-    sign: 1,
-    startDist: 155,
-    endDist: 204,
+    startX: 155,
+    startZ: 0,
+    endX: 204,
+    endZ: 0,
     halfWidth: 3.1,
   }),
   Object.freeze({
     id: "bridge-betlehem",
     regionId: "betlehem",
     label: "Jembatan Bukit Efrata",
-    axis: "x",
-    sign: -1,
-    startDist: 155,
-    endDist: 204,
+    startX: -155,
+    startZ: 0,
+    endX: -204,
+    endZ: 0,
     halfWidth: 3.1,
   }),
   Object.freeze({
     id: "bridge-samaria",
     regionId: "samaria",
     label: "Jembatan Jalan Samaria",
-    axis: "z",
-    sign: -1,
-    startDist: 155,
-    endDist: 204,
+    startX: 0,
+    startZ: -155,
+    endX: 0,
+    endZ: -204,
     halfWidth: 3.1,
   }),
   Object.freeze({
     id: "bridge-yordan",
     regionId: "yordan",
     label: "Jembatan Sungai Yordan",
-    axis: "z",
-    sign: 1,
-    startDist: 155,
-    endDist: 204,
+    startX: 0,
+    startZ: 155,
+    endX: 0,
+    endZ: 204,
+    halfWidth: 3.1,
+  }),
+  Object.freeze({
+    id: "bridge-sinai",
+    regionId: "sinai",
+    label: "Jembatan Padang Gurun Sinai",
+    startX: 135,
+    startZ: -135,
+    endX: 183,
+    endZ: -183,
+    halfWidth: 3.1,
+  }),
+  Object.freeze({
+    id: "bridge-ninewe",
+    regionId: "ninewe",
+    label: "Jembatan Pesisir Tarsis & Ninewe",
+    startX: -140,
+    startZ: 140,
+    endX: -182,
+    endZ: 182,
+    halfWidth: 3.1,
+  }),
+  Object.freeze({
+    id: "bridge-hebron",
+    regionId: "hebron",
+    label: "Jembatan Betel & Mamre",
+    startX: -121,
+    startZ: -121,
+    endX: -185,
+    endZ: -185,
     halfWidth: 3.1,
   }),
 ]);
@@ -236,15 +320,23 @@ export const REGION_BRIDGES = Object.freeze([
 export function getBridgeDeckInfo(x, z) {
   for (let i = 0; i < REGION_BRIDGES.length; i++) {
     const b = REGION_BRIDGES[i];
-    const along = (b.axis === "x" ? x : z) * b.sign;
-    const across = b.axis === "x" ? z : x;
-    if (along >= b.startDist && along <= b.endDist && Math.abs(across) <= b.halfWidth + 0.55) {
+    const dx = b.endX - b.startX;
+    const dz = b.endZ - b.startZ;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    const ux = dx / len;
+    const uz = dz / len;
+    const rx = x - b.startX;
+    const rz = z - b.startZ;
+    const along = rx * ux + rz * uz;
+    const across = -rx * uz + rz * ux;
+    if (along >= 0 && along <= len && Math.abs(across) <= b.halfWidth + 0.55) {
       const rampLen = 4.5;
       let t = 1;
-      if (along < b.startDist + rampLen) {
-        t = Math.max(0, (along - b.startDist) / rampLen);
-      } else if (along > b.endDist - rampLen) {
-        t = Math.max(0, (b.endDist - along) / rampLen);
+      if (along < rampLen) {
+        t = Math.max(0, along / rampLen);
+      } else if (along > len - rampLen) {
+        t = Math.max(0, (len - along) / rampLen);
       }
       const deckY = 0.28 * (t * t * (3 - 2 * t));
       const clampedAcross = Math.max(-b.halfWidth, Math.min(b.halfWidth, across));
@@ -252,8 +344,8 @@ export function getBridgeDeckInfo(x, z) {
         onBridge: true,
         bridge: b,
         deckY,
-        clampX: b.axis === "x" ? x : clampedAcross,
-        clampZ: b.axis === "z" ? z : clampedAcross,
+        clampX: b.startX + along * ux - clampedAcross * uz,
+        clampZ: b.startZ + along * uz + clampedAcross * ux,
       };
     }
   }
@@ -330,13 +422,14 @@ export function findRegionAtPoint(x, z) {
 
 // ─── Procedural 3D Causeway Bridges & Regional Natural Landmarks ─────────────
 function buildSingleBridgeMesh(bridge) {
-  // Build along +Z in Vox units (scale = 0.25m per voxel -> length 49m = 196 vox? Keep compact 0.4m scale -> 124 vox)
   const scale = 0.4;
+  const dx = bridge.endX - bridge.startX;
+  const dz = bridge.endZ - bridge.startZ;
+  const len = Math.max(20, Math.hypot(dx, dz));
   const v = new Vox(7101 + bridge.regionId.length * 19);
-  const halfLenVox = 62; // 62 * 0.4 * 2 = 49.6m spanning [155..204] around center dist = 179.5m
+  const halfLenVox = Math.max(30, Math.round(len / (2 * scale)) + 1);
   const halfWVox = 8; // 8 * 0.4 = 3.2m half-width
 
-  // Continuous cedar plank & limestone border deck at y = 0..1 (top at y = 0.40m? Keep deck y = 0 -> top 0.28m with offset)
   v.box(-halfWVox, 0, -halfLenVox, halfWVox, 1, halfLenVox, (x, _y, z) => {
     if (Math.abs(x) >= halfWVox - 1) return "limestone";
     return Math.abs(z) % 4 === 0 ? "woodDark" : "oak";
@@ -353,7 +446,8 @@ function buildSingleBridgeMesh(bridge) {
   v.box(halfWVox - 1, 2, -halfLenVox + 4, halfWVox, 3, halfLenVox - 4, "cedar");
 
   // Stone piers extending deep beneath the sea surface
-  for (let pz = -44; pz <= 44; pz += 22) {
+  const pierLimit = Math.max(20, halfLenVox - 16);
+  for (let pz = -pierLimit; pz <= pierLimit; pz += 22) {
     v.box(-halfWVox + 1, -6, pz - 2, halfWVox - 1, 0, pz + 2, "stone");
     v.box(-halfWVox, -6, pz - 3, -halfWVox + 2, 1, pz + 3, "limestone");
     v.box(halfWVox - 2, -6, pz - 3, halfWVox, 1, pz + 3, "limestone");
@@ -365,14 +459,8 @@ function buildSingleBridgeMesh(bridge) {
     receiveShadow: true,
     depthLayer: 0,
   });
-  const midDist = (bridge.startDist + bridge.endDist) * 0.5;
-  if (bridge.axis === "x") {
-    mesh.position.set(bridge.sign * midDist, -0.12, 0);
-    mesh.rotation.y = bridge.sign > 0 ? Math.PI / 2 : -Math.PI / 2;
-  } else {
-    mesh.position.set(0, -0.12, bridge.sign * midDist);
-    mesh.rotation.y = bridge.sign > 0 ? 0 : Math.PI;
-  }
+  mesh.position.set((bridge.startX + bridge.endX) * 0.5, -0.12, (bridge.startZ + bridge.endZ) * 0.5);
+  mesh.rotation.y = Math.atan2(dx, dz);
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   return mesh;
@@ -429,6 +517,89 @@ function buildSheepClusterMesh(seedOffset = 0) {
   return buildVoxelMesh(v, { scale: 0.22, castShadow: true, receiveShadow: true, depthLayer: 0 });
 }
 
+function buildJonahShipMesh() {
+  const v = new Vox(7410);
+  // Larger wooden Tarsis merchant ship with cabin, cargo barrels & billowing sail
+  v.box(-5, 0, -12, 5, 2, 12, "woodDark");
+  v.box(-6, 2, -13, -5, 5, 13, "cedar");
+  v.box(5, 2, -13, 6, 5, 13, "cedar");
+  v.box(-5, 2, -13, 5, 5, -12, "cedar");
+  v.box(-5, 2, 12, 5, 5, 13, "cedar");
+  // Bow & stern curve
+  v.box(-4, 4, 13, 4, 7, 15, "oak");
+  v.box(-4, 4, -15, 4, 8, -12, "woodDark");
+  v.box(-3, 5, -11, 3, 9, -7, "oak"); // Rear deck cabin
+  v.box(0, 2, 0, 1, 20, 1, "cedar"); // Main mast
+  v.box(-7, 10, 1, 7, 18, 2, "cream"); // Large linen sail
+  v.box(-2, 12, 2, 2, 16, 2, "#c86d49"); // Crimson stripe emblem on sail
+  v.box(2, 3, 3, 4, 5, 5, "amber"); // Cargo amphora/barrel
+  return buildVoxelMesh(v, { scale: 0.34, castShadow: true, receiveShadow: true, depthLayer: 0 });
+}
+
+function buildJonahWhaleMesh() {
+  const v = new Vox(7445);
+  // Friendly giant Biblical sea creature / ikan besar Yunus rising above the waves
+  v.sphere(0, 2.2, 0, 5.2, 4.0, 10.5, "#235c82");
+  v.box(-3, 0, -8, 3, 2, 7, "#cfe8f5"); // Pale belly
+  v.box(-1, 5, 3, 1, 7, 5, "#194361"); // Dorsal ridge
+  v.box(-7, 1, 2, -4, 2, 5, "#235c82"); // Left pectoral fin
+  v.box(4, 1, 2, 7, 2, 5, "#235c82"); // Right pectoral fin
+  // Tail fluke rising playfully
+  v.box(-2, 2, -14, 2, 5, -9, "#1d4f73");
+  v.box(-5, 4, -17, 5, 6, -13, "#2b6e99");
+  // Friendly eyes
+  v.put(-4, 4, 6, "white");
+  v.put(4, 4, 6, "white");
+  // Water spout mist at top
+  v.box(-1, 6, 5, 0, 10, 6, "#d9f3ff", 0.35);
+  v.box(-2, 10, 4, 1, 11, 7, "#ffffff", 0.35);
+  return buildVoxelMesh(v, { scale: 0.38, castShadow: true, receiveShadow: true, depthLayer: 0 });
+}
+
+function buildLionMesh() {
+  const v = new Vox(7480);
+  // Golden Biblical lion (for Gua Singa Daniel)
+  v.box(-2, 0, -4, -1, 3, -3, "#d99d3b");
+  v.box(1, 0, -4, 2, 3, -3, "#d99d3b");
+  v.box(-2, 0, 2, -1, 3, 3, "#d99d3b");
+  v.box(1, 0, 2, 2, 3, 3, "#d99d3b");
+  v.box(-2, 3, -4, 2, 6, 3, "#e5ad48"); // Body
+  v.box(-3, 3, 2, 3, 8, 6, "#8c4a1e"); // Rich mane
+  v.box(-1, 4, 6, 1, 7, 8, "#e5ad48"); // Face
+  v.box(0, 4, -6, 0, 6, -4, "#8c4a1e"); // Tail
+  return buildVoxelMesh(v, { scale: 0.25, castShadow: true, receiveShadow: true, depthLayer: 0 });
+}
+
+function buildCamelMesh() {
+  const v = new Vox(7515);
+  // Caravan camel (Kafilah Unta Abraham & Orang Majus)
+  v.box(-2, 0, -4, -1, 5, -3, "#c4945a");
+  v.box(1, 0, -4, 2, 5, -3, "#c4945a");
+  v.box(-2, 0, 2, -1, 5, 3, "#c4945a");
+  v.box(1, 0, 2, 2, 5, 3, "#c4945a");
+  v.box(-2, 5, -4, 2, 8, 4, "#d4a66a"); // Torso
+  v.box(-1, 8, -2, 1, 11, 1, "#b58246"); // Hump
+  v.box(-2, 6, -3, 2, 9, 0, "#9a363c"); // Woven saddle rug
+  v.box(-1, 6, 4, 1, 11, 6, "#d4a66a"); // Neck
+  v.box(-1, 10, 6, 1, 12, 9, "#c4945a"); // Head
+  return buildVoxelMesh(v, { scale: 0.27, castShadow: true, receiveShadow: true, depthLayer: 0 });
+}
+
+function buildGiraffeMesh() {
+  const v = new Vox(7550);
+  // Noah's Ark pair animal — giraffe standing beside the covenant waters
+  v.box(-2, 0, -3, -1, 6, -2, "#e8b654");
+  v.box(1, 0, -3, 2, 6, -2, "#e8b654");
+  v.box(-2, 0, 2, -1, 6, 3, "#e8b654");
+  v.box(1, 0, 2, 2, 6, 3, "#e8b654");
+  v.box(-2, 6, -3, 2, 9, 3, "#f0c25c");
+  v.box(-1, 8, 2, 1, 17, 4, "#f0c25c"); // Tall neck
+  v.box(-1, 16, 4, 1, 18, 6, "#8c5630"); // Head & spots
+  v.put(0, 7, 0, "#8c5630");
+  v.put(0, 12, 3, "#8c5630");
+  return buildVoxelMesh(v, { scale: 0.25, castShadow: true, receiveShadow: true, depthLayer: 0 });
+}
+
 export function buildRegionBridgesAndDecor() {
   const group = new THREE.Group();
   group.name = "biblical-regions-bridges-and-decor";
@@ -437,34 +608,63 @@ export function buildRegionBridgesAndDecor() {
     group.add(buildSingleBridgeMesh(bridge));
   }
 
-  // Batched natural date palms, sycamore, and Bethlehem sheep flocks across satellite islands
+  // Batched natural date palms, sycamore, Bethlehem sheep, Daniel's lions, Abraham's camels & Noah's animals
   const palmProto0 = buildDatePalmMesh(0);
   const palmProto1 = buildDatePalmMesh(1);
   const sycamoreProto = buildSycamoreTreeMesh();
   const sheepProto = buildSheepClusterMesh(0);
+  const lionProto = buildLionMesh();
+  const camelProto = buildCamelMesh();
+  const giraffeProto = buildGiraffeMesh();
 
   const staticInstances = [
-    // Galilea palm & lakeside trees
+    // Galilea palm & lakeside trees + dove/sheep life
     { mesh: palmProto0, x: 242, y: 0, z: -38, rotY: 0.4, scale: 1.0 },
     { mesh: palmProto1, x: 282, y: 0, z: -34, rotY: 1.7, scale: 1.1 },
     { mesh: palmProto0, x: 294, y: 0, z: 6, rotY: 2.3, scale: 0.95 },
     { mesh: palmProto1, x: 236, y: 0, z: 36, rotY: 0.9, scale: 1.05 },
+    { mesh: sheepProto, x: 242, y: 0, z: -12, rotY: 1.1, scale: 0.96 },
     // Nazaret & Samaria olive/palm trees
     { mesh: palmProto0, x: -38, y: 0, z: -244, rotY: 1.1, scale: 0.95 },
     { mesh: palmProto1, x: 38, y: 0, z: -278, rotY: 2.6, scale: 1.05 },
     { mesh: palmProto0, x: -24, y: 0, z: -286, rotY: 0.2, scale: 1.0 },
-    // Betlehem shepherd flocks & trees
+    // Betlehem shepherd flocks, Abraham's camel caravan & palms
     { mesh: sheepProto, x: -248, y: 0, z: 32, rotY: 0.6, scale: 1.0 },
     { mesh: sheepProto, x: -253, y: 0, z: 36, rotY: -0.9, scale: 0.92 },
     { mesh: sheepProto, x: -244, y: 0, z: 38, rotY: 2.1, scale: 0.96 },
-    { mesh: palmProto0, x: -292, y: 0, z: -24, rotY: 0.8, scale: 1.0 },
+    { mesh: sheepProto, x: -264, y: 0, z: 35, rotY: 1.4, scale: 0.98 },
+    { mesh: camelProto, x: -288, y: 0, z: -32, rotY: 0.5, scale: 1.02 },
+    { mesh: camelProto, x: -292, y: 0, z: -24, rotY: 0.85, scale: 0.95 },
+    { mesh: palmProto0, x: -292, y: 0, z: -12, rotY: 0.8, scale: 1.0 },
     { mesh: palmProto1, x: -246, y: 0, z: -42, rotY: 2.4, scale: 0.95 },
-    // Sungai Yordan & Yerikho (Kota Korma + Pohon Ara Zakeus)
+    // Yudea southwest coast animals (Noah pair animals near Ararat/Yope coast)
+    { mesh: giraffeProto, x: -46, y: 0, z: 126, rotY: 0.7, scale: 1.04 },
+    { mesh: giraffeProto, x: -50, y: 0, z: 129, rotY: -0.5, scale: 0.92 },
+    { mesh: sheepProto, x: -120, y: 0, z: 112, rotY: 1.2, scale: 1.0 },
+    { mesh: camelProto, x: -126, y: 0, z: 96, rotY: -2.2, scale: 1.0 },
+    // Sungai Yordan & Yerikho (Kota Korma + Pohon Ara Zakeus + Singa Gua Daniel)
     { mesh: sycamoreProto, x: 14, y: 0, z: 248, rotY: 0.3, scale: 1.08 },
+    { mesh: lionProto, x: 34, y: 0, z: 286, rotY: -2.4, scale: 1.05 },
+    { mesh: lionProto, x: 18, y: 0, z: 288, rotY: -1.6, scale: 0.96 },
     { mesh: palmProto0, x: -36, y: 0, z: 266, rotY: 1.2, scale: 1.08 },
     { mesh: palmProto1, x: 36, y: 0, z: 274, rotY: 2.8, scale: 1.12 },
     { mesh: palmProto0, x: -28, y: 0, z: 226, rotY: 0.5, scale: 1.0 },
     { mesh: palmProto1, x: 28, y: 0, z: 224, rotY: 2.0, scale: 1.02 },
+    // Padang Gurun Sinai & Horeb (camels & desert palms)
+    { mesh: camelProto, x: 196, y: 0, z: -222, rotY: 0.8, scale: 1.04 },
+    { mesh: camelProto, x: 203, y: 0, z: -228, rotY: 1.2, scale: 0.96 },
+    { mesh: palmProto0, x: 248, y: 0, z: -248, rotY: 1.5, scale: 1.02 },
+    { mesh: palmProto1, x: 212, y: 0, z: -196, rotY: 2.4, scale: 0.96 },
+    // Pesisir Tarsis & Ninewe (palms & penitent flocks)
+    { mesh: sheepProto, x: -214, y: 0, z: 204, rotY: 0.4, scale: 1.0 },
+    { mesh: sheepProto, x: -219, y: 0, z: 209, rotY: -1.1, scale: 0.94 },
+    { mesh: palmProto0, x: -252, y: 0, z: 246, rotY: 0.9, scale: 1.06 },
+    { mesh: palmProto1, x: -198, y: 0, z: 248, rotY: 2.1, scale: 1.0 },
+    // Betel, Hebron & Mamre (camels at Ribka well, sheep flocks & Mamre trees)
+    { mesh: camelProto, x: -252, y: 0, z: -242, rotY: 0.6, scale: 1.04 },
+    { mesh: camelProto, x: -258, y: 0, z: -236, rotY: 0.9, scale: 0.95 },
+    { mesh: sheepProto, x: -206, y: 0, z: -204, rotY: 1.3, scale: 1.0 },
+    { mesh: sycamoreProto, x: -242, y: 0, z: -248, rotY: 0.7, scale: 1.02 },
   ];
 
   const batchedDecor = mergeVoxelMeshInstances(staticInstances, {
@@ -487,6 +687,17 @@ export function buildRegionBridgesAndDecor() {
   boat2.rotation.y = -0.82;
   group.add(boat2);
 
+  // Perahu Tarsis Nabi Yunus & Ikan Besar Yunus di Teluk Barat Daya (lepas pantai Pelabuhan Yope)
+  const jonahBoat = buildJonahShipMesh();
+  jonahBoat.position.set(-174, -0.35, 146);
+  jonahBoat.rotation.y = -0.65;
+  group.add(jonahBoat);
+
+  const jonahWhale = buildJonahWhaleMesh();
+  jonahWhale.position.set(-183, -0.35, 138);
+  jonahWhale.rotation.y = 0.52;
+  group.add(jonahWhale);
+
   return {
     group,
     step(t) {
@@ -494,6 +705,12 @@ export function buildRegionBridgesAndDecor() {
       boat1.rotation.z = Math.sin(t * 1.2) * 0.04;
       boat2.position.y = -0.35 + Math.sin(t * 1.45 + 1.8) * 0.08;
       boat2.rotation.z = Math.sin(t * 1.1 + 1.4) * 0.04;
+      jonahBoat.position.y = -0.35 + Math.sin(t * 1.35 + 0.7) * 0.11;
+      jonahBoat.rotation.z = Math.sin(t * 1.05 + 0.4) * 0.055;
+      jonahBoat.rotation.x = Math.cos(t * 0.85) * 0.03;
+      jonahWhale.position.y = -0.35 + Math.sin(t * 1.2 + 2.1) * 0.24;
+      jonahWhale.rotation.x = Math.sin(t * 1.2 + 2.1) * 0.08;
+      jonahWhale.rotation.y = 0.52 + Math.sin(t * 0.4) * 0.14;
     },
   };
 }
@@ -561,6 +778,21 @@ function buildSimpleSanctuaryOps(wallCol, trimCol, roofCol, accentCol, h = 11) {
     { op: "cylinder", axis: "y", cx: 4, y0: 1, y1: h, cz: 7, radius: 1.0, color: trimCol },
     { op: "box", x0: -2, y0: 1, z0: 5, x1: 2, y1: 6, z1: 7, color: "glow", emit: 0.9 },
     { op: "box", x0: -6, y0: 4, z0: -7, x1: -5, y1: 7, z1: -6, color: accentCol },
+  ];
+}
+
+function buildMonumentalSanctuaryOps(wallCol, trimCol, roofCol, accentCol, pillarCol = "gold", h = 16) {
+  return [
+    { op: "box", x0: -17, y0: 0, z0: -15, x1: 17, y1: 1, z1: 15, color: "stone" },
+    { op: "box", x0: -15, y0: 1, z0: -13, x1: 15, y1: 3, z1: 13, color: trimCol },
+    { op: "box", x0: -7, y0: 1, z0: 13, x1: 7, y1: 2, z1: 16, color: "stone" },
+    { op: "roundedBox", x0: -14, y0: 3, z0: -12, x1: 14, y1: h, z1: 11, radius: 1, color: wallCol },
+    { op: "box", x0: -15, y0: h, z0: -13, x1: 15, y1: h + 2, z1: 12, color: trimCol },
+    { op: "roofGable", x0: -14, yBase: h + 2, z0: -12, x1: 14, z1: 11, rise: 5, axis: "x", color: roofCol, trim: pillarCol },
+    { op: "cylinder", axis: "y", cx: -7, y0: 3, y1: h, cz: 12, radius: 1.3, color: pillarCol },
+    { op: "cylinder", axis: "y", cx: 7, y0: 3, y1: h, cz: 12, radius: 1.3, color: pillarCol },
+    { op: "box", x0: -3, y0: 3, z0: 10, x1: 3, y1: 10, z1: 12, color: "glow", emit: 0.95 },
+    { op: "box", x0: -11, y0: 6, z0: -12, x1: -9, y1: 11, z1: -11, color: accentCol, mirrorX: true },
   ];
 }
 
@@ -847,6 +1079,340 @@ export function getRegionSatelliteData() {
       },
       ops: buildSimpleSanctuaryOps("limestone", "stone", "cedar", "crimson", 12),
     }),
+
+    // ── Pelabuhan Yope Nabi Yunus (Pesisir Barat Daya Yudea, menghadap Perahu & Ikan Besar Yunus) ──
+    makeRegionBuilding({
+      id: "reg-yudea-yope-yunus",
+      name: "Pelabuhan Yope Nabi Yunus",
+      description: "Rumah pelabuhan batu dan dermaga kayu aras di Yope tempat Yunus menaiki perahu ke Tarsis di dekat ikan besar.",
+      activity: "Mendengar Panggilan Tuhan di Yope",
+      x: -136,
+      z: 114,
+      yaw: -0.78,
+      scaleClass: "large",
+      hx: 10,
+      hz: 9,
+      h: 14,
+      palette: {
+        stone: "#9a9688",
+        oak: "#a87444",
+        cedar: "#6d4423",
+        blue: "#2f5696",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("oak", "cedar", "cedar", "blue", 11),
+    }),
+
+    // ── Tambahan Bangunan Alkitab Galilea: Magdala & Betsaida ──
+    makeRegionBuilding({
+      id: "reg-galilea-magdala",
+      name: "Rumah Maria Magdalena di Magdala",
+      description: "Rumah batu kapur berpelataran zaitun di kota nelayan Magdala tepi Danau Galilea.",
+      activity: "Menyambut Kabar Kebangkitan di Magdala",
+      x: 234,
+      z: -26,
+      yaw: 0.3,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#cfc3aa",
+        cream: "#f5efe2",
+        terracotta: "#c86d49",
+        purple: "#7a56b8",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("cream", "terracotta", "terracotta", "purple", 10),
+    }),
+    makeRegionBuilding({
+      id: "reg-galilea-betsaida",
+      name: "Bukit Lima Roti & Dua Ikan Betsaida",
+      description: "Balai lumbung pengucapan syukur di Betsaida Galilea mengenang mukjizat lima roti jelai dan dua ikan.",
+      activity: "Mengucap Syukur & Memberi Makan Lima Ribu Orang",
+      x: 282,
+      z: -22,
+      yaw: -0.4,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#c7b899",
+        plaster: "#f3e7d0",
+        amber: "#e2a254",
+        cedar: "#6d4423",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("plaster", "amber", "cedar", "amber", 10),
+    }),
+
+    // ── Tambahan Bangunan Alkitab Nazaret & Karmel ──
+    makeRegionBuilding({
+      id: "reg-nazaret-synagogue",
+      name: "Sinagoga Bukit Nazaret",
+      description: "Sinagoga tempat Yesus membaca gulungan Kitab Yesaya tentang tahun rahmat Tuhan.",
+      activity: "Membaca Gulungan Kitab Yesaya",
+      x: -24,
+      z: -280,
+      yaw: 0.15,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#d8cdb4",
+        limestone: "#f2ece0",
+        cedar: "#8c5630",
+        crimson: "#9a363c",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("limestone", "cedar", "cedar", "crimson", 11),
+    }),
+    makeRegionBuilding({
+      id: "reg-samaria-karmel",
+      name: "Mezbah Elia Gunung Karmel",
+      description: "Mezbah dua belas batu dan tempat doa Nabi Elia memanggil api Tuhan di Gunung Karmel.",
+      activity: "Doa Penuh Iman di Mezbah Karmel",
+      x: 24,
+      z: -282,
+      yaw: -0.25,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 14,
+      palette: {
+        stone: "#9c8d74",
+        sand: "#e2d4b8",
+        terracotta: "#d66036",
+        gold: "#f0c24c",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("sand", "stone", "terracotta", "gold", 11),
+    }),
+
+    // ── Tambahan Bangunan Alkitab Betlehem & Bersyeba ──
+    makeRegionBuilding({
+      id: "reg-betlehem-abraham",
+      name: "Kemah Abraham & Kafilah Bersyeba",
+      description: "Kemah bapa orang beriman Abraham di dekat pohon tarbantin Mamre dan sumur Bersyeba.",
+      activity: "Menyambut Tamu & Memandang Bintang Janji",
+      x: -280,
+      z: -22,
+      yaw: 0.45,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#b8aa90",
+        sand: "#dec698",
+        cedar: "#6e4726",
+        crimson: "#be3438",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("sand", "cedar", "crimson", "cedar", 10),
+    }),
+    makeRegionBuilding({
+      id: "reg-betlehem-adulam",
+      name: "Gua Pengungsian Daud Adulam",
+      description: "Tempat perlindungan batu tempat Daud menggubah mazmur pengharapan bersama para pahlawannya.",
+      activity: "Menggubah Mazmur Pengharapan",
+      x: -234,
+      z: -22,
+      yaw: -0.4,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#9c8d74",
+        limestone: "#dfd3bc",
+        cedar: "#6d4423",
+        blue: "#4c82d4",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("limestone", "stone", "stone", "blue", 10),
+    }),
+
+    // ── Tambahan Bangunan Alkitab Yordan & Babel/Yerikho ──
+    makeRegionBuilding({
+      id: "reg-yordan-daniel",
+      name: "Gua Singa & Ruang Doa Daniel",
+      description: "Ruang doa menghadap Yerusalem dan tugu pembebasan Daniel di tengah singa-singa yang tenang.",
+      activity: "Setia Berdoa Tiga Kali Sehari",
+      x: 26,
+      z: 278,
+      yaw: -2.7,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 14,
+      palette: {
+        stone: "#9c8d74",
+        cream: "#efe6d2",
+        blue: "#2f5696",
+        gold: "#f4c44e",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("cream", "blue", "stone", "gold", 11),
+    }),
+    makeRegionBuilding({
+      id: "reg-yordan-gilgal",
+      name: "Mezbah Dua Belas Batu Gilgal",
+      description: "Tugu perkemahan Yosua dari dua belas batu Sungai Yordan sebagai peringatan kesetiaan Tuhan.",
+      activity: "Peringatan Mukjizat Menyeberangi Yordan",
+      x: -26,
+      z: 274,
+      yaw: 2.6,
+      scaleClass: "medium",
+      hx: 9,
+      hz: 8,
+      h: 13,
+      palette: {
+        stone: "#b6ad98",
+        limestone: "#ebe3cf",
+        crimson: "#be3438",
+        cedar: "#8c5630",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("limestone", "cedar", "stone", "crimson", 10),
+    }),
+
+    // ── Padang Gurun Sinai & Horeb (Northeast, center 226, -226) ──
+    makeRegionBuilding({
+      id: "reg-sinai-tabernacle",
+      name: "Kemah Suci Padang Gurun Sinai",
+      description: "Kemah Suci agung berlapiskan kain ungu tua, kirmizi, dan kayu penaga tempat Tuhan berfirman kepada Musa dan Harun.",
+      activity: "Menyimpan Dua Loh Batu di Kemah Suci Sinai",
+      x: 214,
+      z: -238,
+      yaw: -0.78,
+      scaleClass: "colossal",
+      hx: 18,
+      hz: 16,
+      h: 24,
+      palette: {
+        stone: "#bfa87e",
+        sand: "#dec698",
+        cedar: "#6e4726",
+        blue: "#3a5b94",
+        crimson: "#be3438",
+        gold: "#f4c44e",
+        glow: "#ffe29a",
+      },
+      ops: buildMonumentalSanctuaryOps("sand", "cedar", "blue", "crimson", "gold", 16),
+    }),
+    makeRegionBuilding({
+      id: "reg-sinai-horeb",
+      name: "Puncak Gunung Horeb & Semak Berapi",
+      description: "Tempat kudus di Gunung Horeb tempat Musa memandang semak yang menyala tanpa terbakar dan menerima panggilan Tuhan.",
+      activity: "Mendengar Suara Tuhan dari Semak Berapi",
+      x: 244,
+      z: -214,
+      yaw: -2.2,
+      scaleClass: "large",
+      hx: 10,
+      hz: 9,
+      h: 15,
+      palette: {
+        stone: "#9c8d74",
+        sand: "#d8bd8c",
+        terracotta: "#d66036",
+        gold: "#f4c44e",
+        glow: "#ffb84d",
+      },
+      ops: buildSimpleSanctuaryOps("sand", "stone", "terracotta", "gold", 12),
+    }),
+
+    // ── Pesisir Tarsis & Ninewe (Southwest, center -226, 226) ──
+    makeRegionBuilding({
+      id: "reg-ninewe-palace",
+      name: "Istana & Balai Pertobatan Ninewe",
+      description: "Balai besar kota Ninewe tempat raja dan segenap rakyat mengenakan kain kabung dan berbalik kepada Tuhan setelah mendengar seruan Yunus.",
+      activity: "Pertobatan Besar Rakyat dan Raja Ninewe",
+      x: -214,
+      z: 240,
+      yaw: 2.35,
+      scaleClass: "colossal",
+      hx: 18,
+      hz: 16,
+      h: 24,
+      palette: {
+        stone: "#b8ab92",
+        limestone: "#eee3ca",
+        terracotta: "#b8583c",
+        bronze: "#c9853b",
+        gold: "#f2c144",
+        glow: "#ffe29a",
+      },
+      ops: buildMonumentalSanctuaryOps("limestone", "terracotta", "stone", "bronze", "gold", 16),
+    }),
+    makeRegionBuilding({
+      id: "reg-ninewe-booth",
+      name: "Bukit Pohon Jarak & Pondokan Yunus",
+      description: "Pondok teduh di timur kota Ninewe tempat Nabi Yunus belajar tentang luasnya belas kasihan Allah atas kota besar.",
+      activity: "Belajar Belas Kasihan Allah di Pondok Pohon Jarak",
+      x: -244,
+      z: 212,
+      yaw: 0.78,
+      scaleClass: "large",
+      hx: 10,
+      hz: 9,
+      h: 13,
+      palette: {
+        stone: "#a69c84",
+        sand: "#e2d4b8",
+        leaf: "#58ad52",
+        cedar: "#6e4726",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("sand", "cedar", "leaf", "cedar", 10),
+    }),
+
+    // ── Betel, Hebron & Mamre (Northwest, center -226, -226) ──
+    makeRegionBuilding({
+      id: "reg-hebron-betel",
+      name: "Tugu Betel & Tangga Surga Yakub",
+      description: "Rumah Allah dan tugu batu terurap minyak tempat Yakub bermimpi melihat tangga emas menghubungkan bumi dan surga.",
+      activity: "Memandang Tangga Surga & Janji di Betel",
+      x: -214,
+      z: -240,
+      yaw: 0.78,
+      scaleClass: "large",
+      hx: 10,
+      hz: 9,
+      h: 15,
+      palette: {
+        stone: "#9c8d74",
+        limestone: "#f2ece0",
+        gold: "#f4c44e",
+        blue: "#4c82d4",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("limestone", "gold", "stone", "blue", 12),
+    }),
+    makeRegionBuilding({
+      id: "reg-hebron-mamre",
+      name: "Perkemahan Mamre & Gua Makhpela",
+      description: "Kemah ramah dan mezbah kuno Abraham serta Ibu Sara di bawah pohon tarbantin Mamre yang teduh.",
+      activity: "Menyambut Tamu Tuhan & Menjaga Janji di Mamre",
+      x: -244,
+      z: -212,
+      yaw: -0.78,
+      scaleClass: "large",
+      hx: 10,
+      hz: 9,
+      h: 13,
+      palette: {
+        stone: "#b8aa90",
+        sand: "#dec698",
+        cedar: "#6e4726",
+        crimson: "#be3438",
+        glow: "#ffe29a",
+      },
+      ops: buildSimpleSanctuaryOps("sand", "cedar", "crimson", "cedar", 10),
+    }),
   ];
 
   const paths = [
@@ -894,6 +1460,60 @@ export function getRegionSatelliteData() {
         [0, 270],
       ],
     },
+    {
+      id: "path-reg-sinai",
+      kind: "dirt_trail",
+      points: [
+        [183, -183],
+        [206, -206],
+        [226, -224],
+        [238, -216],
+      ],
+    },
+    {
+      id: "path-reg-sinai-temple",
+      kind: "cobblestone",
+      points: [
+        [206, -206],
+        [214, -224],
+      ],
+    },
+    {
+      id: "path-reg-ninewe",
+      kind: "cobblestone",
+      points: [
+        [-182, 182],
+        [-204, 204],
+        [-224, 224],
+        [-216, 230],
+      ],
+    },
+    {
+      id: "path-reg-ninewe-booth",
+      kind: "dirt_trail",
+      points: [
+        [-204, 204],
+        [-234, 210],
+      ],
+    },
+    {
+      id: "path-reg-hebron",
+      kind: "cobblestone",
+      points: [
+        [-185, -185],
+        [-208, -208],
+        [-226, -226],
+        [-216, -234],
+      ],
+    },
+    {
+      id: "path-reg-hebron-mamre",
+      kind: "dirt_trail",
+      points: [
+        [-208, -208],
+        [-236, -212],
+      ],
+    },
   ];
 
   const props = [
@@ -907,6 +1527,14 @@ export function getRegionSatelliteData() {
     { id: "prop-reg-samaria-lamp", kind: "lamp_post", x: -4, z: -212, yaw: 0 },
     { id: "prop-reg-betlehem-lamp", kind: "lamp_post", x: -212, z: 4, yaw: 0 },
     { id: "prop-reg-yordan-lamp", kind: "lamp_post", x: 4, z: 212, yaw: 0 },
+    { id: "prop-reg-sinai-bench", kind: "bench", x: 230, z: -222, yaw: -Math.PI * 0.75 },
+    { id: "prop-reg-sinai-lamp", kind: "lamp_post", x: 194, z: -198, yaw: 0 },
+    { id: "prop-reg-ninewe-pond", kind: "pond", x: -230, z: 228, radius: 4.5, label: "Kolam Kota Ninewe" },
+    { id: "prop-reg-ninewe-bench", kind: "bench", x: -222, z: 222, yaw: Math.PI * 0.25 },
+    { id: "prop-reg-ninewe-lamp", kind: "lamp_post", x: -194, z: 198, yaw: 0 },
+    { id: "prop-reg-hebron-pond", kind: "pond", x: -228, z: -224, radius: 4.5, label: "Sumur Mamre & Ribka" },
+    { id: "prop-reg-hebron-bench", kind: "bench", x: -220, z: -226, yaw: Math.PI * 0.75 },
+    { id: "prop-reg-hebron-lamp", kind: "lamp_post", x: -198, z: -194, yaw: 0 },
   ];
 
   const terrainZones = [
@@ -914,6 +1542,9 @@ export function getRegionSatelliteData() {
     { id: "zone-reg-samaria", biome: "stone_plaza", x: 0, z: -258, radius: 36, intensity: 0.75 },
     { id: "zone-reg-betlehem", biome: "autumn_grove", x: -258, z: 0, radius: 42, intensity: 0.78 },
     { id: "zone-reg-yordan", biome: "sandy_shore", x: 0, z: 258, radius: 40, intensity: 0.72 },
+    { id: "zone-reg-sinai", biome: "desert_mesa", x: 226, z: -226, radius: 44, intensity: 0.88 },
+    { id: "zone-reg-ninewe", biome: "sandy_shore", x: -226, z: 226, radius: 40, intensity: 0.78 },
+    { id: "zone-reg-hebron", biome: "autumn_grove", x: -226, z: -226, radius: 42, intensity: 0.8 },
   ];
 
   const villagers = [
@@ -990,6 +1621,196 @@ export function getRegionSatelliteData() {
         [-12, 248],
         [0, 270],
         [0, 216],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-yunus-yope",
+      name: "Yunus",
+      biblicalKey: "yunus",
+      role: "prophet",
+      title: "Nabi di Pelabuhan Yope",
+      story: "Dilepaskan Tuhan dari perut ikan besar setelah berdoa, lalu taat mewartakan belas kasihan Allah.",
+      hatColor: "#4c82d4",
+      shirtColor: "#4c82d4",
+      homeX: -124,
+      homeZ: 102,
+      stops: [
+        [-124, 102],
+        [-132, 108],
+        [-114, 96],
+        [-104, 88],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-abraham-betlehem",
+      name: "Abraham",
+      biblicalKey: "abraham",
+      role: "patriarch",
+      title: "Bapa Orang Beriman",
+      story: "Berjalan dengan iman memandang bintang-bintang janji Tuhan di antara kemah dan kafilah unta.",
+      hatColor: "#d9a74a",
+      shirtColor: "#be3438",
+      homeX: -272,
+      homeZ: -14,
+      stops: [
+        [-272, -14],
+        [-280, -10],
+        [-258, -10],
+        [-238, -14],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-magdalena-galilea",
+      name: "Maria Magdalena",
+      biblicalKey: "maria_magdalena",
+      role: "disciple",
+      title: "Saksi Kebangkitan Galilea",
+      story: "Murid setia dari Magdala di tepi Danau Galilea yang pertama menyaksikan Kristus bangkit.",
+      hatColor: "#7a56b8",
+      shirtColor: "#7a56b8",
+      homeX: 242,
+      homeZ: -16,
+      stops: [
+        [242, -16],
+        [258, -12],
+        [272, -14],
+        [236, 4],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-daniel-yordan",
+      name: "Daniel",
+      biblicalKey: "daniel",
+      role: "prophet",
+      title: "Nabi Doa & Gua Singa",
+      story: "Berdoa tiga kali sehari menghadap Yerusalem dan diluputkan Allah dari mulut singa.",
+      hatColor: "#2f5696",
+      shirtColor: "#2f5696",
+      homeX: 20,
+      homeZ: 270,
+      stops: [
+        [20, 270],
+        [10, 260],
+        [-14, 264],
+        [0, 270],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-musa-sinai",
+      name: "Nabi Musa",
+      biblicalKey: "musa",
+      role: "prophet",
+      title: "Pembawa Loh Batu Sinai",
+      story: "Menerima Sepuluh Perintah Allah di puncak Gunung Horeb dan membimbing umat menuju Kemah Suci.",
+      hatColor: "#f2eadb",
+      shirtColor: "#be3438",
+      homeX: 218,
+      homeZ: -214,
+      stops: [
+        [218, -214],
+        [226, -224],
+        [214, -226],
+        [236, -216],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-harun-sinai",
+      name: "Imam Besar Harun",
+      biblicalKey: "harun",
+      role: "priest",
+      title: "Pelayan Kemah Suci Sinai",
+      story: "Mengucapkan berkat imam atas umat dan menyalakan pelita kudus di Kemah Pertemuan.",
+      hatColor: "#f4c44e",
+      shirtColor: "#f2eadb",
+      homeX: 212,
+      homeZ: -222,
+      stops: [
+        [212, -222],
+        [206, -206],
+        [224, -222],
+        [216, -228],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-raja-ninewe",
+      name: "Raja Ninewe",
+      biblicalKey: "raja_ninewe",
+      role: "king",
+      title: "Raja dalam Kain Kabung",
+      story: "Turun dari takhtanya dan memimpin pertobatan seluruh kota Ninewe setelah mendengar seruan Nabi Yunus.",
+      hatColor: "#7a5e48",
+      shirtColor: "#7a5e48",
+      homeX: -218,
+      homeZ: 224,
+      stops: [
+        [-218, 224],
+        [-214, 232],
+        [-224, 218],
+        [-204, 206],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-nahum-ninewe",
+      name: "Nabi Nahum",
+      biblicalKey: "nahum",
+      role: "prophet",
+      title: "Pembawa Kabar Penghiburan",
+      story: "Menyatakan bahwa Tuhan adalah gunung batu pengungsian pada waktu kesusahan.",
+      hatColor: "#e6dcc8",
+      shirtColor: "#3d6b5e",
+      homeX: -232,
+      homeZ: 214,
+      stops: [
+        [-232, 214],
+        [-224, 224],
+        [-212, 210],
+        [-236, 208],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-sara-hebron",
+      name: "Ibu Sara",
+      biblicalKey: "sara",
+      role: "matriarch",
+      title: "Ibu Bangsa-Bangsa Mamre",
+      story: "Mengalami mukjizat lahirnya Ishak di masa tua dan menanti janji Tuhan di perkemahan Mamre.",
+      hatColor: "#f2eadb",
+      shirtColor: "#be3438",
+      homeX: -232,
+      homeZ: -216,
+      stops: [
+        [-232, -216],
+        [-224, -224],
+        [-236, -212],
+        [-214, -218],
+      ],
+      usesTransit: false,
+    },
+    {
+      id: "reg-villager-ribka-hebron",
+      name: "Ribka",
+      biblicalKey: "ribka",
+      role: "matriarch",
+      title: "Penimba Air Sumur Mamre",
+      story: "Melayani musafir dan sepuluh unta dengan ketulusan hati dan iman kepada pimpinan Tuhan.",
+      hatColor: "#4c82d4",
+      shirtColor: "#4c82d4",
+      homeX: -216,
+      homeZ: -226,
+      stops: [
+        [-216, -226],
+        [-226, -228],
+        [-216, -234],
+        [-208, -210],
       ],
       usesTransit: false,
     },

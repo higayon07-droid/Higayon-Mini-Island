@@ -11,6 +11,7 @@ interface UpgradeSocket {
   write(chunk: string | Uint8Array): boolean;
   destroy(): void;
 }
+import { normalizeRoomPin, PUBLIC_ROOM_PIN } from "./pin_store";
 import { verifyWebSocketOrigin } from "./security";
 import type {
   MultiplayerAnim,
@@ -193,6 +194,7 @@ function toPublicPlayerState(state: MultiplayerSocketAttachment): MultiplayerPla
     id: state.id,
     name: state.name,
     appearance: state.appearance,
+    roomPin: state.roomPin,
     mode: state.mode,
     x: state.x,
     y: state.y,
@@ -362,10 +364,45 @@ export class MultiplayerHub {
     };
   }
 
-  public broadcastWorldEvent(payload: unknown): void {
+  public broadcastWorldEvent(payload: unknown, rawRoomPin?: string | null): void {
+    const targetRoomPin = normalizeRoomPin(rawRoomPin);
     for (const session of this.sessions.values()) {
-      this.deliverToSession(session, payload);
+      const sessionPin = session.state.roomPin || PUBLIC_ROOM_PIN;
+      if (sessionPin === targetRoomPin) {
+        this.deliverToSession(session, payload);
+      }
     }
+  }
+
+  public getRoomOnlineMembers(rawRoomPin?: string | null): {
+    id: string;
+    name: string;
+    room: string | null;
+    appearance: MultiplayerAppearance;
+    lastSeenAt: number;
+  }[] {
+    const targetRoomPin = normalizeRoomPin(rawRoomPin);
+    const now = Date.now();
+    const out: {
+      id: string;
+      name: string;
+      room: string | null;
+      appearance: MultiplayerAppearance;
+      lastSeenAt: number;
+    }[] = [];
+    for (const session of this.sessions.values()) {
+      if (!session.state.joined) continue;
+      if ((session.state.roomPin || PUBLIC_ROOM_PIN) !== targetRoomPin) continue;
+      if (now - session.state.lastSeenAt > MP_STALE_TIMEOUT_MS) continue;
+      out.push({
+        id: session.state.id,
+        name: session.state.name || "Peziarah",
+        room: session.state.room,
+        appearance: session.state.appearance,
+        lastSeenAt: session.state.lastSeenAt,
+      });
+    }
+    return out;
   }
 
   public dispose(): void {
@@ -388,6 +425,7 @@ export class MultiplayerHub {
       state: {
         id: playerId,
         joined: false,
+        roomPin: PUBLIC_ROOM_PIN,
         connectedAt: now,
         lastSeenAt: now,
         name: "",
@@ -432,19 +470,29 @@ export class MultiplayerHub {
     session.outbox.push(payload);
   }
 
-  private broadcastLocalExcept(excludeSessionId: string, payload: MultiplayerServerMessage): void {
+  private broadcastLocalExcept(
+    excludeSessionId: string,
+    roomPin: string,
+    payload: MultiplayerServerMessage,
+  ): void {
     for (const peer of this.sessions.values()) {
       if (peer.sessionId === excludeSessionId) continue;
       if (!peer.state.joined) continue;
+      if ((peer.state.roomPin || PUBLIC_ROOM_PIN) !== roomPin) continue;
       this.deliverToSession(peer, payload);
     }
   }
 
-  private collectLocalPeers(nowMs: number, excludeSessionId: string): MultiplayerPlayerState[] {
+  private collectLocalPeers(
+    nowMs: number,
+    excludeSessionId: string,
+    roomPin: string,
+  ): MultiplayerPlayerState[] {
     const out: MultiplayerPlayerState[] = [];
     for (const peer of this.sessions.values()) {
       if (peer.sessionId === excludeSessionId) continue;
       if (!peer.state.joined) continue;
+      if ((peer.state.roomPin || PUBLIC_ROOM_PIN) !== roomPin) continue;
       if (nowMs - peer.state.lastSeenAt > MP_STALE_TIMEOUT_MS) continue;
       out.push(toPublicPlayerState(peer.state));
     }
@@ -453,6 +501,21 @@ export class MultiplayerHub {
 
   private applyLocalHello(session: ClientSession, parsed: Record<string, unknown>): void {
     const now = Date.now();
+    const prevRoomPin = session.state.roomPin || PUBLIC_ROOM_PIN;
+    const nextRoomPin =
+      parsed.roomPin !== undefined ? normalizeRoomPin(parsed.roomPin) : prevRoomPin;
+    const wasJoined = session.state.joined;
+
+    if (wasJoined && prevRoomPin !== nextRoomPin) {
+      const remainingPrev = this.collectLocalPeers(now, session.sessionId, prevRoomPin);
+      this.broadcastLocalExcept(session.sessionId, prevRoomPin, {
+        type: "mp_leave",
+        id: session.state.id,
+        roomPin: prevRoomPin,
+        onlineCount: remainingPrev.length,
+      });
+    }
+
     const rawAppObj = isPlainRecord(parsed.appearance)
       ? parsed.appearance
       : typeof parsed.skin === "string"
@@ -465,23 +528,26 @@ export class MultiplayerHub {
     session.state = {
       ...session.state,
       joined: true,
+      roomPin: nextRoomPin,
       lastSeenAt: now,
       name: sanitizeMpName(nameSource, session.state.name),
       appearance: sanitizeMpAppearance(rawAppObj, session.state.appearance),
       ...nextPose,
     };
 
-    const peers = this.collectLocalPeers(now, session.sessionId);
+    const peers = this.collectLocalPeers(now, session.sessionId, nextRoomPin);
     const onlineCount = peers.length + 1;
     const welcome: MultiplayerServerMessage = {
       type: "mp_welcome",
       selfId: session.state.id,
+      roomPin: nextRoomPin,
       onlineCount,
       players: peers,
     };
     this.deliverToSession(session, welcome);
-    this.broadcastLocalExcept(session.sessionId, {
+    this.broadcastLocalExcept(session.sessionId, nextRoomPin, {
       type: "mp_join",
+      roomPin: nextRoomPin,
       onlineCount,
       player: toPublicPlayerState(session.state),
     });
@@ -504,11 +570,13 @@ export class MultiplayerHub {
       return;
     }
 
+    const roomPin = session.state.roomPin || PUBLIC_ROOM_PIN;
+
     if (t === "pose") {
       const nextPose = sanitizeMpPose(rawEvent, session.state);
       session.state = { ...session.state, ...nextPose, lastSeenAt: now };
       if (session.state.joined) {
-        this.broadcastLocalExcept(session.sessionId, {
+        this.broadcastLocalExcept(session.sessionId, roomPin, {
           type: "mp_pose",
           id: session.state.id,
           ...nextPose,
@@ -541,7 +609,7 @@ export class MultiplayerHub {
         lastSeenAt: now,
       };
       if (session.state.joined) {
-        this.broadcastLocalExcept(session.sessionId, {
+        this.broadcastLocalExcept(session.sessionId, roomPin, {
           type: "mp_profile",
           id: session.state.id,
           name: nextName,
@@ -563,7 +631,7 @@ export class MultiplayerHub {
       session.state.lastSeenAt = now;
 
       if (session.state.joined) {
-        this.broadcastLocalExcept(session.sessionId, {
+        this.broadcastLocalExcept(session.sessionId, roomPin, {
           type: "mp_emote",
           id: session.state.id,
           kind: rawEvent.kind as MultiplayerEmoteKind,
@@ -596,10 +664,12 @@ export class MultiplayerHub {
     }
 
     if (session.state.joined) {
-      const remaining = this.collectLocalPeers(Date.now(), sessionId);
-      this.broadcastLocalExcept(sessionId, {
+      const roomPin = session.state.roomPin || PUBLIC_ROOM_PIN;
+      const remaining = this.collectLocalPeers(Date.now(), sessionId, roomPin);
+      this.broadcastLocalExcept(sessionId, roomPin, {
         type: "mp_leave",
         id: session.state.id,
+        roomPin,
         onlineCount: remaining.length,
       });
     }

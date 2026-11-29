@@ -79,6 +79,7 @@ import {
   normalizeAndGroundBlueprint,
 } from "./voxel_dsl";
 import { applyCuratedDistrictRelocations } from "./curated_district_relocations";
+import { normalizeRoomPin, PinStore, PUBLIC_ROOM_PIN } from "./pin_store";
 
 const MAX_CONCURRENT_SCULPTS = 3;
 const MAX_QUEUE_DEPTH = 40;
@@ -110,6 +111,7 @@ export interface PlaceCreationInput {
   ipHash: string;
   cookieId: string;
   dayKey: string;
+  roomPin?: string | null;
   creatorPrompt?: string;
   blueprintRaw: Record<string, unknown>;
   x?: number | null;
@@ -125,6 +127,7 @@ export interface EnqueueBuildInput {
   ipHash: string;
   cookieId: string;
   dayKey: string;
+  roomPin?: string | null;
   prompt: string;
   imageBase64?: string;
   imageMimeType?: string;
@@ -149,6 +152,7 @@ interface BuildJobRecord {
   cookieId: string;
   ipHash: string;
   dayKey: string;
+  roomPin: string;
   status: "queued" | "sculpting" | "done" | "failed";
   phase: "queued" | "approving" | "sculpting" | "reviewing" | "refining" | "placing";
   round1Ms: number | null;
@@ -257,7 +261,8 @@ function loadBundledLiveSeed(): Partial<PersistedWorldFile> | null {
 
 export class WorldStore {
   private envGetter: () => AppEnv;
-  private onBroadcast: (payload: unknown) => void;
+  private onBroadcast: (payload: unknown, roomPin?: string) => void;
+  private pinStore: PinStore | null;
   private persistPath: string;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saveInFlight = false;
@@ -265,6 +270,7 @@ export class WorldStore {
 
   private version = 1;
   private creations: WorldCreation[] = [];
+  private seedCreationIds = new Set<string>();
   private paths: WorldPath[] = [];
   private props: WorldProp[] = [];
   private terrainZones: WorldTerrainZone[] = [];
@@ -290,15 +296,17 @@ export class WorldStore {
 
   constructor(opts: {
     getEnv: () => AppEnv;
-    onBroadcast: (payload: unknown) => void;
+    onBroadcast: (payload: unknown, roomPin?: string) => void;
+    pinStore?: PinStore;
     persistPath?: string;
   }) {
     this.envGetter = opts.getEnv;
     this.onBroadcast = opts.onBroadcast;
+    this.pinStore = opts.pinStore ?? null;
     this.persistPath =
       opts.persistPath ||
       opts.getEnv().WORLD_STATE_PATH ||
-      path.join(os.tmpdir(), "geminisland-aistudio-world-v1.json");
+      path.resolve(process.cwd(), "src", "data", ".higayon-world-state.json");
 
     this.initFromSeedAndDisk();
   }
@@ -333,6 +341,7 @@ export class WorldStore {
       this.baseContributorCount = 0;
       this.lastWeaveCount = this.creations.length;
     }
+    this.seedCreationIds = new Set(this.creations.map((c) => c.id));
 
     // Overlay persisted state if present on disk
     try {
@@ -464,7 +473,45 @@ export class WorldStore {
       villagers: this.villagers,
       contributorCount,
       contributionCount,
+      roomPin: PUBLIC_ROOM_PIN,
+      roomName: "Pulau Umum Bersama",
+      roomCustomCount: 0,
       lastWeaveNote: this.lastWeaveNote,
+    };
+  }
+
+  private readRoomWorld(rawPin?: string | null): Omit<WorldStateSnapshot, "myCreationId"> {
+    const pin = normalizeRoomPin(rawPin);
+    if (pin === PUBLIC_ROOM_PIN || !this.pinStore) {
+      return this.readBaseWorld();
+    }
+    const room = this.pinStore.getRoom(pin);
+    if (!room) {
+      return this.readBaseWorld();
+    }
+    const seedCreations = this.creations.filter(
+      (c) => this.seedCreationIds.has(c.id) || c.isSeed === true,
+    );
+    const mergedMap = new Map(seedCreations.map((c) => [c.id, c]));
+    for (const custom of room.customCreations) {
+      if (custom && typeof custom.id === "string") {
+        mergedMap.set(custom.id, { ...custom, roomPin: pin });
+      }
+    }
+    const creations = [...mergedMap.values()];
+    return {
+      version: this.version + room.version,
+      creations,
+      paths: this.paths,
+      props: this.props,
+      terrainZones: this.terrainZones,
+      villagers: this.villagers,
+      contributorCount: Object.keys(room.members).length,
+      contributionCount: room.customCreations.length,
+      roomPin: pin,
+      roomName: room.name,
+      roomCustomCount: room.customCreations.length,
+      lastWeaveNote: `${room.name} (PIN ${pin}) · ${room.customCreations.length} karya tersimpan`,
     };
   }
 
@@ -479,10 +526,18 @@ export class WorldStore {
     return null;
   }
 
-  public getWorldSnapshot(cookieId: string, dayKey: string): WorldStateSnapshot {
-    const base = this.readBaseWorld();
-    const myCreationId = this.lookupTodayCreation(cookieId, dayKey);
-    const myActiveJob = !myCreationId ? this.lookupActiveJobForCookie(cookieId, dayKey) : null;
+  public getWorldSnapshot(
+    cookieId: string,
+    dayKey: string,
+    rawPin?: string | null,
+  ): WorldStateSnapshot {
+    const pin = normalizeRoomPin(rawPin);
+    const base = this.readRoomWorld(pin);
+    const myCreationId =
+      pin !== PUBLIC_ROOM_PIN && this.pinStore
+        ? this.pinStore.lookupLatestMemberCreation(pin, cookieId)
+        : this.lookupTodayCreation(cookieId, dayKey);
+    const myActiveJob = this.lookupActiveJobForCookie(cookieId, dayKey, pin);
     return {
       ...base,
       myCreationId,
@@ -769,7 +824,7 @@ export class WorldStore {
         : null;
       const isSafetyRejection =
         typeof rawErrMsg === "string" &&
-        /^(I cannot|That creation doesn't fit|Let's keep (?:our shared meadow|GeminIsland)|GeminIsland is a welcoming|Please try creating something family-friendly)/i.test(
+        /^(I cannot|That creation doesn't fit|Let's keep (?:our shared meadow|GeminIsland|Higayon Island)|(?:GeminIsland|Higayon Island) is a welcoming|Please try creating something family-friendly)/i.test(
           rawErrMsg.trim(),
         );
       return {
@@ -866,8 +921,14 @@ export class WorldStore {
     const queuedCount = queuedRows.length;
 
     if (target.status === "done") {
+      const room =
+        target.roomPin && target.roomPin !== PUBLIC_ROOM_PIN
+          ? this.pinStore?.getRoom(target.roomPin)
+          : null;
       const creation = target.creationId
-        ? (this.creations.find((c) => c.id === target.creationId) ?? null)
+        ? (room?.customCreations.find((c) => c.id === target.creationId) ??
+            this.creations.find((c) => c.id === target.creationId) ??
+            null)
         : null;
       return {
         jobId: target.jobId,
@@ -878,6 +939,7 @@ export class WorldStore {
         etaSeconds: 0,
         creationId: target.creationId,
         creation,
+        roomPin: target.roomPin,
       };
     }
 
@@ -963,13 +1025,19 @@ export class WorldStore {
     };
   }
 
-  private lookupActiveJobForCookie(cookieId: string, dayKey: string): BuildQueueJobInfo | null {
+  private lookupActiveJobForCookie(
+    cookieId: string,
+    dayKey: string,
+    rawPin?: string | null,
+  ): BuildQueueJobInfo | null {
     if (!cookieId) return null;
+    const pin = rawPin !== undefined ? normalizeRoomPin(rawPin) : null;
     for (let i = this.jobs.length - 1; i >= 0; i--) {
       const j = this.jobs[i];
       if (
         j.cookieId === cookieId &&
         j.dayKey === dayKey &&
+        (pin === null || j.roomPin === pin) &&
         (j.status === "queued" || j.status === "sculpting")
       ) {
         return this.computeJobInfo(j);
@@ -982,7 +1050,9 @@ export class WorldStore {
     jobId: string | null | undefined,
     cookieId: string,
     dayKey: string,
+    rawPin?: string | null,
   ): { job: BuildQueueJobInfo | null; world?: WorldStateSnapshot } {
+    const requestedPin = normalizeRoomPin(rawPin);
     let found: BuildJobRecord | null = null;
     if (jobId) {
       found = this.jobs.find((j) => j.jobId === jobId) ?? null;
@@ -990,7 +1060,7 @@ export class WorldStore {
     if (!found && cookieId && dayKey) {
       for (let i = this.jobs.length - 1; i >= 0; i--) {
         const j = this.jobs[i];
-        if (j.cookieId === cookieId && j.dayKey === dayKey) {
+        if (j.cookieId === cookieId && j.dayKey === dayKey && j.roomPin === requestedPin) {
           found = j;
           break;
         }
@@ -1001,7 +1071,11 @@ export class WorldStore {
     if (job.status === "done") {
       return {
         job,
-        world: this.getWorldSnapshot(cookieId || found.cookieId, dayKey || found.dayKey),
+        world: this.getWorldSnapshot(
+          cookieId || found.cookieId,
+          dayKey || found.dayKey,
+          found.roomPin,
+        ),
       };
     }
     return { job };
@@ -1009,6 +1083,15 @@ export class WorldStore {
 
   public async enqueueBuildJob(input: EnqueueBuildInput): Promise<EnqueueBuildResult> {
     const now = Date.now();
+    const roomPin = normalizeRoomPin(input.roomPin);
+    if (roomPin !== PUBLIC_ROOM_PIN && !this.pinStore?.hasRoom(roomPin)) {
+      return {
+        ok: false,
+        status: 400,
+        error: `PIN ${roomPin} tidak ditemukan. Gabung atau buat PIN baru terlebih dahulu.`,
+      };
+    }
+
     // Prune completed/failed jobs older than 36h
     if (this.jobs.length > 120) {
       const cutoff = now - 36 * 60 * 60 * 1000;
@@ -1017,14 +1100,22 @@ export class WorldStore {
       );
     }
 
-    const existingTodayId = this.lookupTodayCreation(input.cookieId, input.dayKey);
-    if (existingTodayId) {
+    if (roomPin === PUBLIC_ROOM_PIN) {
+      const existingTodayId = this.lookupTodayCreation(input.cookieId, input.dayKey);
+      if (existingTodayId) {
+        return {
+          ok: false,
+          status: 403,
+          alreadyPlaced: true,
+          myCreationId: existingTodayId,
+          error: "You've already added your creation for today — come back tomorrow to add another!",
+        };
+      }
+    } else if ((this.pinStore?.getRoomCreationCount(roomPin) ?? 0) >= 30) {
       return {
         ok: false,
         status: 403,
-        alreadyPlaced: true,
-        myCreationId: existingTodayId,
-        error: "You've already added your creation for today — come back tomorrow to add another!",
+        error: `Ruang PIN ${roomPin} sudah mencapai batas 30 karya tersimpan.`,
       };
     }
 
@@ -1039,7 +1130,7 @@ export class WorldStore {
       }
     }
 
-    const existingJob = this.lookupActiveJobForCookie(input.cookieId, input.dayKey);
+    const existingJob = this.lookupActiveJobForCookie(input.cookieId, input.dayKey, roomPin);
     if (existingJob) {
       void this.pumpBuildQueue();
       return { ok: true, queued: true, job: existingJob };
@@ -1053,7 +1144,7 @@ export class WorldStore {
         ok: false,
         status: 429,
         retryAfterSec: 20,
-        error: "The GeminIsland build queue is full right now — please try again in 20 seconds.",
+        error: "The Higayon Island build queue is full right now — please try again in 20 seconds.",
       };
     }
 
@@ -1075,6 +1166,7 @@ export class WorldStore {
       cookieId: input.cookieId,
       ipHash: input.ipHash || "",
       dayKey: input.dayKey,
+      roomPin,
       status: "queued",
       phase: "queued",
       round1Ms: null,
@@ -1121,6 +1213,7 @@ export class WorldStore {
         cookieId: it.cookieId,
         ipHash: "sim",
         dayKey,
+        roomPin: PUBLIC_ROOM_PIN,
         status: "queued",
         phase: "queued",
         round1Ms:
@@ -1173,13 +1266,22 @@ export class WorldStore {
       }));
     const queuedIds = this.jobs.filter((j) => j.status === "queued").map((j) => j.jobId);
 
-    this.onBroadcast({
+    const activePins = new Set<string>([PUBLIC_ROOM_PIN]);
+    for (const j of this.jobs) {
+      if (j.status === "sculpting" || j.status === "queued" || j.status === "done" || j.status === "failed") {
+        if (j.roomPin) activePins.add(j.roomPin);
+      }
+    }
+    const tickPayload = {
       type: "queue_tick",
       activeCount: sculpting.length,
       sculpting,
       queuedIds,
       avgSculptMs: avgMs,
-    });
+    };
+    for (const pin of activePins) {
+      this.onBroadcast(tickPayload, pin);
+    }
   }
 
   private async pumpBuildQueue(): Promise<void> {
@@ -1246,6 +1348,7 @@ export class WorldStore {
             ipHash: job.ipHash,
             cookieId: job.cookieId,
             dayKey: job.dayKey,
+            roomPin: job.roomPin,
             creatorPrompt: job.prompt,
             blueprintRaw: bpRaw,
             x: job.reqX,
@@ -1399,6 +1502,7 @@ export class WorldStore {
         ipHash: job.ipHash,
         cookieId: job.cookieId,
         dayKey: job.dayKey,
+        roomPin: job.roomPin,
         creatorPrompt: job.prompt,
         blueprintRaw: sculpted.blueprint as unknown as Record<string, unknown>,
         x: job.reqX,
@@ -1707,14 +1811,19 @@ export class WorldStore {
   }
 
   public async placeCreation(input: PlaceCreationInput): Promise<PlaceCreationResult> {
-    const existingId = this.lookupTodayCreation(input.cookieId, input.dayKey);
-    if (existingId) {
-      return {
-        ok: false,
-        alreadyPlaced: true,
-        myCreationId: existingId,
-        error: "You've already added your creation for today — come back tomorrow to add another!",
-      };
+    const roomPin = normalizeRoomPin(input.roomPin);
+    if (roomPin === PUBLIC_ROOM_PIN) {
+      const existingId = this.lookupTodayCreation(input.cookieId, input.dayKey);
+      if (existingId) {
+        return {
+          ok: false,
+          alreadyPlaced: true,
+          myCreationId: existingId,
+          error: "You've already added your creation for today — come back tomorrow to add another!",
+        };
+      }
+    } else if (!this.pinStore?.hasRoom(roomPin)) {
+      return { ok: false, error: `PIN ${roomPin} tidak ditemukan.` };
     }
 
     const cleanPrompt = sanitizePlainText(input.creatorPrompt, 240, true);
@@ -1730,7 +1839,7 @@ export class WorldStore {
       bp.stats.footprintX,
       bp.stats.footprintZ,
     );
-    const worldBefore = this.readBaseWorld();
+    const worldBefore = this.readRoomWorld(roomPin);
     const cleanDesc = normalizeFactualDescription(bp.description);
     bp.description = cleanDesc;
     const contextText = `${bp.name} ${cleanDesc} ${cleanPrompt}`;
@@ -1764,6 +1873,7 @@ export class WorldStore {
       behavior: { type: "landmark", facingYaw: 0, activity: "landmark", statusLine: cleanDesc },
       integratedLevel: 0,
       createdAt: now,
+      ...(roomPin !== PUBLIC_ROOM_PIN ? { roomPin } : {}),
     };
     const smartInitialYaw = computeIntelligentBuildingYaw(draftForYaw, worldBefore.paths);
     const yaw =
@@ -1793,7 +1903,36 @@ export class WorldStore {
       },
       integratedLevel: 0,
       createdAt: now,
+      ...(roomPin !== PUBLIC_ROOM_PIN ? { roomPin } : {}),
     };
+
+    if (roomPin !== PUBLIC_ROOM_PIN && this.pinStore) {
+      const dayKey = input.dayKey || formatDayKeyInTz(now, "Australia/Sydney");
+      const recRes = await this.pinStore.recordCreation(roomPin, creation, input.cookieId, dayKey);
+      if (!recRes.ok) {
+        return { ok: false, error: recRes.error };
+      }
+      const roomSnapshot = this.readRoomWorld(roomPin);
+      const updatedCreation =
+        roomSnapshot.creations.find((c) => c.id === creation.id) ?? creation;
+      this.onBroadcast(
+        {
+          type: "creation_placed",
+          roomPin,
+          creation: updatedCreation,
+          world: { ...roomSnapshot, myCreationId: null },
+        },
+        roomPin,
+      );
+      return {
+        ok: true,
+        creation: updatedCreation,
+        world: {
+          ...roomSnapshot,
+          myCreationId: creation.id,
+        },
+      };
+    }
 
     this.creations.push(creation);
     if (input.cookieId) {
@@ -1810,15 +1949,20 @@ export class WorldStore {
     const initialPatch = buildInitialIntegration(worldWithNew, creation);
     this.applyWorldPatch(initialPatch);
     this.auditAndRepairWorld();
+    await this.flushPersist();
 
     const finalBase = this.readBaseWorld();
     const updatedCreation = finalBase.creations.find((c) => c.id === creation.id) ?? creation;
 
-    this.onBroadcast({
-      type: "creation_placed",
-      creation: updatedCreation,
-      world: { ...finalBase, myCreationId: null },
-    });
+    this.onBroadcast(
+      {
+        type: "creation_placed",
+        roomPin: PUBLIC_ROOM_PIN,
+        creation: updatedCreation,
+        world: { ...finalBase, myCreationId: null },
+      },
+      PUBLIC_ROOM_PIN,
+    );
 
     this.integrationQueue.add(creation.id);
     setTimeout(() => {
@@ -1833,6 +1977,66 @@ export class WorldStore {
         myCreationId: creation.id,
       },
     };
+  }
+
+  public async restorePinCreations(
+    rawPin: string,
+    rawCreations: unknown[],
+  ): Promise<{ addedCount: number; world: Omit<WorldStateSnapshot, "myCreationId"> | null }> {
+    const pin = normalizeRoomPin(rawPin);
+    if (pin === PUBLIC_ROOM_PIN || !this.pinStore || !this.pinStore.hasRoom(pin)) {
+      return { addedCount: 0, world: null };
+    }
+    const validCreations: WorldCreation[] = [];
+    for (const item of rawCreations.slice(0, 24)) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.id !== "string" || !rec.blueprint || typeof rec.blueprint !== "object") continue;
+      const name = sanitizePlainText(rec.name, 64, true) || "Karya Alkitab";
+      const description = sanitizePlainText(rec.description, 260, true);
+      const policy = checkIslandContentPolicy(`${name} ${description}`);
+      if (!policy.allowed) continue;
+      const bp = normalizeAndGroundBlueprint(rec.blueprint as Record<string, unknown>, name, {
+        contextText: `${name} ${description}`,
+      });
+      if (bp.stats.voxels < 20) continue;
+      validCreations.push({
+        id: sanitizePlainText(rec.id, 64, true) || `c-${Date.now().toString(36)}`,
+        name: bp.name || name,
+        description: description || bp.description,
+        ...(typeof rec.creatorPrompt === "string"
+          ? { creatorPrompt: sanitizePlainText(rec.creatorPrompt, 240, true) }
+          : {}),
+        category: bp.category,
+        scaleClass: bp.scaleClass,
+        x: typeof rec.x === "number" && Number.isFinite(rec.x) ? Math.max(-240, Math.min(240, rec.x)) : 16,
+        z: typeof rec.z === "number" && Number.isFinite(rec.z) ? Math.max(-240, Math.min(240, rec.z)) : 12,
+        yaw: typeof rec.yaw === "number" && Number.isFinite(rec.yaw) ? rec.yaw : 0,
+        blueprint: bp,
+        behavior:
+          rec.behavior && typeof rec.behavior === "object"
+            ? (rec.behavior as WorldCreation["behavior"])
+            : { type: "landmark", facingYaw: 0, activity: "landmark", statusLine: description || name },
+        integratedLevel: 0,
+        createdAt: typeof rec.createdAt === "number" ? rec.createdAt : Date.now(),
+        roomPin: pin,
+      });
+    }
+    const merged = await this.pinStore.mergeRestoredCreations(pin, validCreations);
+    if (merged.addedCount > 0) {
+      const roomWorld = this.readRoomWorld(pin);
+      this.onBroadcast(
+        {
+          type: "world_updated",
+          roomPin: pin,
+          note: "",
+          world: { ...roomWorld, myCreationId: null },
+        },
+        pin,
+      );
+      return { addedCount: merged.addedCount, world: roomWorld };
+    }
+    return { addedCount: 0, world: null };
   }
 
   private async drainIntegrationQueue(): Promise<void> {

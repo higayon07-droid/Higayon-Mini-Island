@@ -3,12 +3,14 @@ import http from "node:http";
 import path from "node:path";
 import stream from "node:stream";
 import url from "node:url";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 import { checkIslandContentPolicy } from "./src/content_policy";
 import { type AppEnv, resolveRuntimeEnv } from "./src/env_types";
 import { resolveWorldLiveFeeds } from "./src/live_feeds";
 import { chooseMoveWithGeminiFlashLite, validateMinigameRequest } from "./src/minigame_ai";
 import { MultiplayerHub } from "./src/multiplayer_hub";
+import { isValidCustomPin, normalizeRoomPin, PinStore, PUBLIC_ROOM_PIN } from "./src/pin_store";
 import {
   buildSecurityHeaders,
   readBoundedJsonBody,
@@ -75,6 +77,60 @@ function allowTrafficIncidentReport(ipHash: string): boolean {
     return true;
   }
   if (cur.count >= 24) return false;
+  cur.count++;
+  return true;
+}
+
+const npcChatBuckets = new Map<string, { windowStart: number; count: number }>();
+function allowNpcChat(ipHash: string): boolean {
+  const now = Date.now();
+  if (npcChatBuckets.size > 1024) {
+    for (const [k, b] of npcChatBuckets.entries()) {
+      if (now - b.windowStart > 60_000) npcChatBuckets.delete(k);
+    }
+  }
+  const cur = npcChatBuckets.get(ipHash);
+  if (!cur || now - cur.windowStart > 60_000) {
+    npcChatBuckets.set(ipHash, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (cur.count >= 40) return false;
+  cur.count++;
+  return true;
+}
+
+const pinCreateBuckets = new Map<string, { windowStart: number; count: number }>();
+function allowPinCreate(ipHash: string): boolean {
+  const now = Date.now();
+  if (pinCreateBuckets.size > 1024) {
+    for (const [k, b] of pinCreateBuckets.entries()) {
+      if (now - b.windowStart > 10 * 60_000) pinCreateBuckets.delete(k);
+    }
+  }
+  const cur = pinCreateBuckets.get(ipHash);
+  if (!cur || now - cur.windowStart > 10 * 60_000) {
+    pinCreateBuckets.set(ipHash, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (cur.count >= 12) return false;
+  cur.count++;
+  return true;
+}
+
+const pinLookupBuckets = new Map<string, { windowStart: number; count: number }>();
+function allowPinLookup(ipHash: string): boolean {
+  const now = Date.now();
+  if (pinLookupBuckets.size > 1024) {
+    for (const [k, b] of pinLookupBuckets.entries()) {
+      if (now - b.windowStart > 60_000) pinLookupBuckets.delete(k);
+    }
+  }
+  const cur = pinLookupBuckets.get(ipHash);
+  if (!cur || now - cur.windowStart > 60_000) {
+    pinLookupBuckets.set(ipHash, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (cur.count >= 30) return false;
   cur.count++;
   return true;
 }
@@ -195,11 +251,13 @@ function tryServeStaticFile(req: NodeIncomingReq, res: NodeServerRes, rootDir: s
 
 export async function startServer(customPort?: number) {
   const mpHub = new MultiplayerHub();
+  const pinStore = new PinStore();
 
   const worldStore = new WorldStore({
     getEnv: () => resolveRuntimeEnv(),
-    onBroadcast: (payload) => {
-      mpHub.broadcastWorldEvent(payload);
+    pinStore,
+    onBroadcast: (payload, roomPin) => {
+      mpHub.broadcastWorldEvent(payload, roomPin);
     },
   });
 
@@ -223,12 +281,226 @@ export async function startServer(customPort?: number) {
         return jsonResponse(request, syncRes, 200);
       }
 
+      if (url.pathname === "/api/pin/create") {
+        if (request.method !== "POST") {
+          return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
+        }
+        const csrfErr = verifyMutationSecurity(request);
+        if (csrfErr) {
+          return jsonResponse(request, { ok: false, error: csrfErr }, 403);
+        }
+        const id = await resolveVisitorIdentity(request, env);
+        const cookieHeaders = id.setCookieHeader ? { "Set-Cookie": id.setCookieHeader } : undefined;
+        if (!allowPinCreate(id.ipHash)) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Terlalu banyak pembuatan PIN dalam waktu singkat — coba beberapa menit lagi." },
+            429,
+            cookieHeaders,
+          );
+        }
+        const parsed = await readBoundedJsonBody(request, 8_192);
+        if (!parsed.ok) {
+          return jsonResponse(request, { ok: false, error: parsed.error }, parsed.status, cookieHeaders);
+        }
+        const data = parsed.data;
+        const created = await pinStore.createRoom({
+          name: typeof data.name === "string" ? data.name : undefined,
+          requestedPin: typeof data.customPin === "string" ? data.customPin : undefined,
+          hostVisitorId: id.cookieId,
+          hostName: typeof data.playerName === "string" ? data.playerName : undefined,
+          appearance: data.appearance,
+        });
+        if (!created.ok) {
+          return jsonResponse(request, { ok: false, error: created.error }, 400, cookieHeaders);
+        }
+        const world = worldStore.getWorldSnapshot(id.cookieId, id.dayKey, created.room.pin);
+        return jsonResponse(
+          request,
+          {
+            ok: true,
+            pin: created.room.pin,
+            room: pinStore.summarizeRoom(created.room),
+            onlineMembers: mpHub.getRoomOnlineMembers(created.room.pin),
+            savedMembers: Object.values(created.room.members),
+            world,
+            visitorToken: id.visitorToken,
+          },
+          200,
+          cookieHeaders,
+        );
+      }
+
+      if (url.pathname === "/api/pin/join") {
+        if (request.method !== "POST") {
+          return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
+        }
+        const csrfErr = verifyMutationSecurity(request);
+        if (csrfErr) {
+          return jsonResponse(request, { ok: false, error: csrfErr }, 403);
+        }
+        const id = await resolveVisitorIdentity(request, env);
+        const cookieHeaders = id.setCookieHeader ? { "Set-Cookie": id.setCookieHeader } : undefined;
+        if (!allowPinLookup(id.ipHash)) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Terlalu banyak percobaan PIN — tunggu sebentar lalu coba lagi." },
+            429,
+            cookieHeaders,
+          );
+        }
+        const parsed = await readBoundedJsonBody(request, 8_192);
+        if (!parsed.ok) {
+          return jsonResponse(request, { ok: false, error: parsed.error }, parsed.status, cookieHeaders);
+        }
+        const data = parsed.data;
+        const pin = normalizeRoomPin(data.pin);
+        if (pin === PUBLIC_ROOM_PIN || !isValidCustomPin(pin)) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Format PIN tidak valid. Masukkan 4–8 huruf atau angka." },
+            400,
+            cookieHeaders,
+          );
+        }
+        const room = await pinStore.joinOrEnsureRoom({
+          pin,
+          visitorId: id.cookieId,
+          playerName: typeof data.playerName === "string" ? data.playerName : undefined,
+          appearance: data.appearance,
+          allowCreateIfMissing: data.allowRestoreIfMissing === true,
+          fallbackName: typeof data.fallbackName === "string" ? data.fallbackName : undefined,
+        });
+        if (!room) {
+          return jsonResponse(
+            request,
+            { ok: false, error: `PIN ${pin} tidak ditemukan. Periksa kembali kode PIN atau buat PIN baru.` },
+            404,
+            cookieHeaders,
+          );
+        }
+        const world = worldStore.getWorldSnapshot(id.cookieId, id.dayKey, room.pin);
+        return jsonResponse(
+          request,
+          {
+            ok: true,
+            pin: room.pin,
+            room: pinStore.summarizeRoom(room),
+            onlineMembers: mpHub.getRoomOnlineMembers(room.pin),
+            savedMembers: Object.values(room.members),
+            world,
+            visitorToken: id.visitorToken,
+          },
+          200,
+          cookieHeaders,
+        );
+      }
+
+      if (url.pathname === "/api/pin/status") {
+        if (request.method !== "GET") {
+          return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
+        }
+        const id = await resolveVisitorIdentity(request, env);
+        if (!allowPinLookup(id.ipHash)) {
+          return jsonResponse(request, { ok: false, error: "Rate limited." }, 429);
+        }
+        const rawPin = url.searchParams.get("pin") ?? "";
+        const pin = normalizeRoomPin(rawPin);
+        if (pin === PUBLIC_ROOM_PIN) {
+          return jsonResponse(request, {
+            ok: true,
+            pin: PUBLIC_ROOM_PIN,
+            room: {
+              pin: PUBLIC_ROOM_PIN,
+              name: "Pulau Umum Bersama",
+              createdAt: 0,
+              updatedAt: Date.now(),
+              creationCount: 0,
+              memberCount: 0,
+            },
+            onlineMembers: mpHub.getRoomOnlineMembers(PUBLIC_ROOM_PIN),
+            savedMembers: [],
+            customCreations: [],
+          });
+        }
+        const room = pinStore.getRoom(pin);
+        if (!room) {
+          return jsonResponse(request, { ok: false, error: `PIN ${pin} tidak ditemukan.` }, 404);
+        }
+        return jsonResponse(request, {
+          ok: true,
+          pin: room.pin,
+          room: pinStore.summarizeRoom(room),
+          onlineMembers: mpHub.getRoomOnlineMembers(room.pin),
+          savedMembers: Object.values(room.members),
+          customCreations: room.customCreations.map((c) => ({
+            id: c.id,
+            name: c.name,
+            category: c.category,
+            createdAt: c.createdAt,
+          })),
+        });
+      }
+
+      if (url.pathname === "/api/pin/restore") {
+        if (request.method !== "POST") {
+          return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
+        }
+        const csrfErr = verifyMutationSecurity(request);
+        if (csrfErr) {
+          return jsonResponse(request, { ok: false, error: csrfErr }, 403);
+        }
+        const id = await resolveVisitorIdentity(request, env);
+        if (!allowPinLookup(id.ipHash)) {
+          return jsonResponse(request, { ok: false, error: "Rate limited." }, 429);
+        }
+        const parsed = await readBoundedJsonBody(request, 1_500_000);
+        if (!parsed.ok) {
+          return jsonResponse(request, { ok: false, error: parsed.error }, parsed.status);
+        }
+        const data = parsed.data;
+        const pin = normalizeRoomPin(data.pin);
+        if (pin === PUBLIC_ROOM_PIN) {
+          return jsonResponse(request, { ok: false, error: "Invalid PIN." }, 400);
+        }
+        const room = await pinStore.joinOrEnsureRoom({
+          pin,
+          visitorId: id.cookieId,
+          playerName: typeof data.playerName === "string" ? data.playerName : undefined,
+          appearance: data.appearance,
+          allowCreateIfMissing: true,
+          fallbackName: typeof data.roomName === "string" ? data.roomName : undefined,
+        });
+        if (!room) {
+          return jsonResponse(request, { ok: false, error: "Could not restore PIN room." }, 400);
+        }
+        const creationsArr = Array.isArray(data.creations) ? data.creations : [];
+        const res = await worldStore.restorePinCreations(pin, creationsArr);
+        const world = worldStore.getWorldSnapshot(id.cookieId, id.dayKey, pin);
+        return jsonResponse(request, {
+          ok: true,
+          pin,
+          addedCount: res.addedCount,
+          room: pinStore.summarizeRoom(room),
+          world,
+        });
+      }
+
       if (url.pathname === "/api/world") {
         if (request.method !== "GET") {
           return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
         }
         const id = await resolveVisitorIdentity(request, env);
-        const snapshot = worldStore.getWorldSnapshot(id.cookieId, id.dayKey);
+        const requestedPin = normalizeRoomPin(url.searchParams.get("pin"));
+        if (requestedPin !== PUBLIC_ROOM_PIN && !pinStore.hasRoom(requestedPin)) {
+          return jsonResponse(
+            request,
+            { ok: false, error: `PIN ${requestedPin} tidak ditemukan.` },
+            404,
+            id.setCookieHeader ? { "Set-Cookie": id.setCookieHeader } : undefined,
+          );
+        }
+        const snapshot = worldStore.getWorldSnapshot(id.cookieId, id.dayKey, requestedPin);
         return jsonResponse(
           request,
           {
@@ -246,7 +518,13 @@ export async function startServer(customPort?: number) {
         }
         const id = await resolveVisitorIdentity(request, env);
         const jobId = sanitizePlainText(url.searchParams.get("id") ?? "", 64, true);
-        const statusRes = worldStore.getBuildJobStatus(jobId || null, id.cookieId, id.dayKey);
+        const requestedPin = normalizeRoomPin(url.searchParams.get("pin"));
+        const statusRes = worldStore.getBuildJobStatus(
+          jobId || null,
+          id.cookieId,
+          id.dayKey,
+          requestedPin,
+        );
         const feeds = statusRes.world
           ? await resolveWorldLiveFeeds(statusRes.world.creations)
           : undefined;
@@ -386,6 +664,112 @@ export async function startServer(customPort?: number) {
         return jsonResponse(request, { ok: true, ...result }, 200);
       }
 
+      if (url.pathname === "/api/npc-chat") {
+        if (request.method !== "POST") {
+          return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
+        }
+        const csrfErr = verifyMutationSecurity(request);
+        if (csrfErr) {
+          return jsonResponse(request, { ok: false, error: csrfErr }, 403);
+        }
+        const apiKey = env.GEMINI_API_KEY;
+        if (!apiKey) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Layanan dialog NPC membutuhkan GEMINI_API_KEY di Settings > Secrets." },
+            503,
+          );
+        }
+        const id = await resolveVisitorIdentity(request, env);
+        if (!allowNpcChat(id.ipHash)) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Terlalu banyak pertanyaan beruntun — tunggu sebentar sebelum bertanya lagi." },
+            429,
+          );
+        }
+        const parsedBody = await readBoundedJsonBody(request, 32_768);
+        if (!parsedBody.ok) {
+          return jsonResponse(request, { ok: false, error: parsedBody.error }, parsedBody.status);
+        }
+        const b = parsedBody.data;
+        const npcName = sanitizePlainText(b.npcName, 64, true);
+        const roleTitle = sanitizePlainText(b.roleTitle, 80, true);
+        const locationName = sanitizePlainText(b.locationName, 96, true);
+        const thought = sanitizePlainText(b.thought, 240, true);
+        const quote = sanitizePlainText(b.quote, 260, true);
+        const question = sanitizePlainText(b.question, 300, true);
+        if (!npcName || !question) {
+          return jsonResponse(
+            request,
+            { ok: false, error: "Pertanyaan dan tokoh Alkitab tidak boleh kosong." },
+            400,
+          );
+        }
+
+        const rawHistory = Array.isArray(b.history) ? b.history.slice(-6) : [];
+        const historyLines: string[] = [];
+        for (const item of rawHistory) {
+          if (!item || typeof item !== "object") continue;
+          const rec = item as Record<string, unknown>;
+          const speaker = rec.role === "npc" ? npcName : "Pengunjung";
+          const txt = sanitizePlainText(rec.text, 260, true);
+          if (txt) historyLines.push(`${speaker}: ${txt}`);
+        }
+
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              "User-Agent": "aistudio-build",
+            },
+          },
+        });
+
+        const systemInstruction = [
+          `Kamu memerankan tokoh Alkitab "${npcName}" (${roleTitle || "Tokoh Alkitab"}) di dunia 3D Higayon Island.`,
+          locationName ? `Lokasimu saat ini: ${locationName}.` : "",
+          thought ? `Pikiran batinmu saat ini: "${thought}".` : "",
+          quote ? `Salah satu ayat/hikmat peganganmu: "${quote}".` : "",
+          "Jawablah pertanyaan pengunjung sebagai tokoh Alkitab tersebut dalam bahasa Indonesia yang hangat, lembut, bijaksana, setia pada kisah Alkitab, dan singkat (2–4 kalimat).",
+          "Jangan menyebut AI, model bahasa, prompt, atau sistem modern. Selalu jaga kesopanan dan kasih.",
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const contents = [
+          ...(historyLines.length ? [`Percakapan sebelumnya:\n${historyLines.join("\n")}`] : []),
+          `Pertanyaan pengunjung: ${question}`,
+        ].join("\n\n");
+
+        try {
+          const response = await ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents,
+            config: {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          });
+          const reply = sanitizePlainText(response.text ?? "", 720, false);
+          if (!reply) {
+            return jsonResponse(
+              request,
+              { ok: false, error: "Tokoh sedang merenung sejenak — coba ajukan pertanyaan lagi." },
+              502,
+            );
+          }
+          return jsonResponse(request, { ok: true, reply }, 200);
+        } catch (err) {
+          safeLogError("npc_chat_error", err, [apiKey]);
+          return jsonResponse(
+            request,
+            { ok: false, error: "Gagal terhubung ke layanan percakapan — silakan coba lagi sebentar." },
+            502,
+          );
+        }
+      }
+
       if (url.pathname === "/api/build") {
         if (request.method !== "POST") {
           return jsonResponse(request, { ok: false, error: "Method not allowed." }, 405);
@@ -434,6 +818,7 @@ export async function startServer(customPort?: number) {
           ipHash: id.ipHash,
           cookieId: id.cookieId,
           dayKey: id.dayKey,
+          roomPin: typeof body.roomPin === "string" ? body.roomPin : undefined,
           prompt,
           imageBase64: imgCheck.base64,
           imageMimeType: imgCheck.mimeType,
@@ -552,7 +937,7 @@ export async function startServer(customPort?: number) {
   const listenPort = customPort ?? PORT;
   await new Promise<void>((resolve) => {
     httpServer.listen(listenPort, HOST, () => {
-      console.log(`GeminIsland server listening on http://${HOST}:${listenPort}`);
+      console.log(`Higayon Island server listening on http://${HOST}:${listenPort}`);
       resolve();
     });
   });

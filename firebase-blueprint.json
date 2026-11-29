@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Synced player character profile and Biblical avatar appearance for Higayon Island across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Visible Biblical character name or player display name.",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "avatarAppearance": {
+          "type": "object",
+          "description": "Native map of customized Biblical avatar appearance properties."
+        },
+        "activePin": {
+          "type": "string",
+          "description": "Optional active multi-device PIN room code for cross-device resume.",
+          "maxLength": 8,
+          "pattern": "^(?:|[A-Z0-9]{4,8})$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "avatarAppearance", "updatedAt"]
+    },
+    "WorldCreation": {
+      "title": "WorldCreation",
+      "description": "User-created 3D voxel creation synced across devices on Higayon Island.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Creation identifier matching server creationId.",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Creator display name.",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "maxLength": 16,
+          "description": "Visibility scope of the synced creation."
+        },
+        "name": {
+          "type": "string",
+          "description": "Title of the Biblical creation.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "description": "Short description of the creation.",
+          "maxLength": 260
+        },
+        "creatorPrompt": {
+          "type": "string",
+          "description": "Prompt text submitted when sculpting the creation.",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["building", "prop", "creature", "vehicle", "watercraft", "aircraft"],
+          "maxLength": 24
+        },
+        "scaleClass": {
+          "type": "string",
+          "enum": ["tiny", "small", "medium", "large", "colossal"],
+          "maxLength": 16
+        },
+        "x": {
+          "type": "number",
+          "description": "World X coordinate on Higayon Island."
+        },
+        "z": {
+          "type": "number",
+          "description": "World Z coordinate on Higayon Island."
+        },
+        "yaw": {
+          "type": "number",
+          "description": "Orientation angle in radians."
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "Native map storing the VoxelBlueprint ops, palette, and parts."
+        },
+        "behavior": {
+          "type": "object",
+          "description": "Native map storing entity behavior metadata."
+        },
+        "roomPin": {
+          "type": "string",
+          "description": "Optional multi-device PIN room code if created inside a PIN room.",
+          "maxLength": 8,
+          "pattern": "^(?:|[A-Z0-9]{4,8})$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when creation was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "authorName",
+        "visibility",
+        "name",
+        "description",
+        "category",
+        "scaleClass",
+        "x",
+        "z",
+        "yaw",
+        "blueprint",
+        "behavior",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PinRoom": {
+      "title": "PinRoom",
+      "description": "Persistent multi-device PIN room metadata owned by signed-in creator.",
+      "type": "object",
+      "properties": {
+        "pin": {
+          "type": "string",
+          "description": "Shareable 4-8 character uppercase alphanumeric room PIN.",
+          "minLength": 4,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]{4,8}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Room display name.",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when PIN room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last room update."
+        }
+      },
+      "required": ["pin", "name", "ownerUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user Biblical character profile and cross-device appearance settings."
+    },
+    "/world_creations/{creationId}": {
+      "schema": { "$ref": "#/entities/WorldCreation" },
+      "description": "User-sculpted 3D voxel creations persisted across sessions and devices."
+    },
+    "/pin_rooms/{pinCode}": {
+      "schema": { "$ref": "#/entities/PinRoom" },
+      "description": "Cloud backup metadata for signed-in users' multi-device PIN rooms."
+    }
+  }
+}

@@ -219,6 +219,7 @@ export interface WorldCreation {
   isSeed?: boolean;
   isCompanion?: boolean;
   companionOfId?: string;
+  roomPin?: string | null;
 }
 
 export type PathKind =
@@ -310,7 +311,24 @@ export interface BuildQueueJobInfo {
   basedOnBuilds?: number;
   creationId?: string | null;
   creation?: WorldCreation | null;
+  roomPin?: string | null;
   error?: string | null;
+}
+
+export interface PinMemberRecord {
+  visitorId: string;
+  name: string;
+  appearance: Partial<MultiplayerAppearance>;
+  lastSeenAt: number;
+}
+
+export interface PinRoomSummary {
+  pin: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  creationCount: number;
+  memberCount: number;
 }
 
 export interface WorldStateSnapshot {
@@ -324,6 +342,9 @@ export interface WorldStateSnapshot {
   contributionCount?: number;
   myCreationId: string | null;
   myActiveJob?: BuildQueueJobInfo | null;
+  roomPin?: string | null;
+  roomName?: string | null;
+  roomCustomCount?: number;
   lastWeaveNote: string;
 }
 
@@ -368,10 +389,12 @@ export interface MultiplayerPlayerState extends MultiplayerPose {
   id: string;
   name: string;
   appearance: MultiplayerAppearance;
+  roomPin?: string;
 }
 
 export interface MultiplayerSocketAttachment extends MultiplayerPlayerState {
   joined: boolean;
+  roomPin: string;
   connectedAt: number;
   lastSeenAt: number;
 }
@@ -380,6 +403,7 @@ export type MultiplayerClientMessage =
   | ({
       t: "hello";
       name?: string;
+      roomPin?: string;
       appearance?: Partial<MultiplayerAppearance>;
     } & Partial<MultiplayerPose>)
   | ({
@@ -399,11 +423,13 @@ export type MultiplayerServerMessage =
   | {
       type: "mp_welcome";
       selfId: string;
+      roomPin: string;
       onlineCount: number;
       players: MultiplayerPlayerState[];
     }
   | {
       type: "mp_join";
+      roomPin: string;
       onlineCount: number;
       player: MultiplayerPlayerState;
     }
@@ -425,6 +451,7 @@ export type MultiplayerServerMessage =
   | {
       type: "mp_leave";
       id: string;
+      roomPin: string;
       onlineCount: number;
     };
 

@@ -1,4 +1,4 @@
-// GeminIsland — Procedural Voxel Building Interiors, Rideable Transit & Contextual Seating/Interactions.
+// Higayon Island — Procedural Voxel Building Interiors, Rideable Transit & Contextual Seating/Interactions.
 // Pure micro-voxel rooms cached high above the island at INTERIOR_ORIGIN (y = 520) so multiplayer peers
 // inside the same creation ID share the exact same physical room with zero exterior light/shadow cost.
 
@@ -11,6 +11,11 @@ import {
   sanitizeAppearance,
 } from "./character_system.js";
 import {
+  BIBLICAL_NPCS,
+  getContextAwareQuote,
+  resolveNpcProfile,
+} from "./biblical_npcs.js";
+import {
   PALETTE,
   Vox,
   buildVoxelMesh,
@@ -19,7 +24,7 @@ import {
 } from "./vox.js";
 
 /**
- * Shared pocket-sanctuary world origin high above GeminIsland (`y = 520`).
+ * Shared pocket-sanctuary world origin high above Higayon Island (`y = 520`).
  * Local interior coordinates `(localX, localY, localZ)` map to
  * `(INTERIOR_ORIGIN.x + localX, INTERIOR_ORIGIN.y + localY, INTERIOR_ORIGIN.z + localZ)`
  * with floor height `localY = 0` (`worldY = 520`) and walkable `localX, localZ` in `[-4.75, 4.75]`.
@@ -314,16 +319,25 @@ function classifyInteriorTheme(creation) {
   const act = String(creation?.behavior?.activity || "");
   const text = `${name} ${act} ${desc}`;
 
+  if (/\b(sinai|horeb|semak\s+berapi)\b/i.test(name)) {
+    return "sinai_horeb";
+  }
+  if (/\b(ninewe|pohon\s+jarak|pertobatan)\b/i.test(name)) {
+    return "nineveh_repentance";
+  }
+  if (/\b(betel|tangga\s+yakub|tangga\s+surga|mamre|makhpela|hebron)\b/i.test(name)) {
+    return "bethel_sanctuary";
+  }
   if (/\b(bahtera|nuh|ararat|dermaga|perahu|pelabuhan|yope|jala|ikan)\b/i.test(name)) {
     return "noah_ark";
   }
   if (/\b(kandang|palungan|gembala|efrata|betlehem|majus)\b/i.test(name) && !/\b(roti|menara\s+langit)\b/i.test(name)) {
     return "bethlehem_stable";
   }
-  if (/\b(tabernakel|kemah\s+pertemuan|obed-edom|silo|hana|midian|yitro|hebron|manna)\b/i.test(name)) {
+  if (/\b(tabernakel|kemah\s+pertemuan|obed-edom|silo|hana|midian|yitro|manna)\b/i.test(name)) {
     return "tabernacle_tent";
   }
-  if (/\b(bait\s+suci|bait\s+allah|salomo|maha\s+kudus|efesus|persembahan|peser|simson|simeon|yesaya\s+6|tangga\s+yakub|betel)\b/i.test(name)) {
+  if (/\b(bait\s+suci|bait\s+allah|salomo|maha\s+kudus|efesus|persembahan|peser|simson|simeon|yesaya\s+6)\b/i.test(name)) {
     return "temple_sanctuary";
   }
   if (/\b(sinagoga|gulungan|kitab|berea|ezra|taurat|amsal|perpustakaan|naskah|yosia|pasar\s+gerbang\s+efraim)\b/i.test(name)) {
@@ -487,6 +501,36 @@ const THEME_DEFAULTS = {
     rafter: "#633f24",
     lightHex: 0xffd79b,
   },
+  sinai_horeb: {
+    wall: "#ead8b6",
+    wainscot: "#8a5a36",
+    floorA: "#d8bc8a",
+    floorB: "#c4a46e",
+    accent: "#d66036",
+    accent2: "#f4c44e",
+    rafter: "#5c391c",
+    lightHex: 0xffd284,
+  },
+  nineveh_repentance: {
+    wall: "#efe3cb",
+    wainscot: "#7a5e48",
+    floorA: "#cfc3aa",
+    floorB: "#b8ab92",
+    accent: "#b8583c",
+    accent2: "#d9a74a",
+    rafter: "#5a4332",
+    lightHex: 0xffdeb0,
+  },
+  bethel_sanctuary: {
+    wall: "#f4ede0",
+    wainscot: "#8c643b",
+    floorA: "#e6dbc4",
+    floorB: "#d0c1a4",
+    accent: "#4c82d4",
+    accent2: "#f4c44e",
+    rafter: "#634326",
+    lightHex: 0xffe8b5,
+  },
 };
 
 function extractRoomPalette(creation, theme) {
@@ -605,632 +649,7 @@ function addTorahScroll(fineVox, fx, fy, fz, parchmentCol = "#f6ebd2") {
 }
 
 // ─── Prominent Biblical NPC Cast & Per-Theme Placement ───────────────────────
-const BIBLICAL_INTERIOR_NPCS = {
-  musa: {
-    name: "Nabi Musa",
-    roleTitle: "Pembawa Taurat Allah",
-    quotes: [
-      "Jangan takut, berdirilah tetap dan lihatlah keselamatan dari Tuhan hari ini!",
-      "Dengan tiang awan di siang hari dan tiang api di malam hari, Tuhan menuntun umat-Nya.",
-      "Kasihilah Tuhan, Allahmu, dengan segenap hatimu dan dengan segenap jiwamu.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "patriarch",
-      hairColor: "#e4e7ed",
-      hatStyle: "shepherd_wrap",
-      hatColor: "#f2eadb",
-      eyeStyle: "beard_prophet",
-      accessory: "tablets",
-      accessoryColor: "#c5ccd4",
-      topStyle: "prophet_robe",
-      topColor: "#c86d49",
-      bottomStyle: "long_robe",
-      bottomColor: "#6e553e",
-      shoeColor: "#6e4328",
-    },
-  },
-  harun: {
-    name: "Imam Harun",
-    roleTitle: "Imam Besar Israel",
-    quotes: [
-      "Tuhan memberkati engkau dan melindungi engkau dengan wajah-Nya yang bercahaya.",
-      "Pelita kudus dan ukupan di Ruang Kudus mengingatkan kita akan hadirat Tuhan.",
-      "Damai sejahtera Tuhan menyertai langkah setiap orang yang datang berdoa.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "patriarch",
-      hairColor: "#e4e7ed",
-      hatStyle: "turban",
-      hatColor: "#fcfaf5",
-      eyeStyle: "beard_prophet",
-      accessory: "staff",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#2f5696",
-      bottomStyle: "long_robe",
-      bottomColor: "#fcfaf5",
-      shoeColor: "#d9a74a",
-    },
-  },
-  miriam: {
-    name: "Nabiah Miriam",
-    roleTitle: "Pemimpin Pujian Israel",
-    quotes: [
-      "Menyanyilah bagi Tuhan, sebab Ia tinggi luhur dan penuh kesetiaan!",
-      "Tuhan adalah kekuatanku dan mazmurku, Dialah yang menjadi keselamatanku.",
-      "Setiap langkah di padang gurun penuh penyertaan bila hati terus bersyukur.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "long",
-      hairColor: "#242024",
-      hatStyle: "veil",
-      hatColor: "#7a56b8",
-      eyeStyle: "happy",
-      accessory: "tambourine",
-      accessoryColor: "#f4c44e",
-      topStyle: "prophet_robe",
-      topColor: "#f2eadb",
-      bottomStyle: "long_robe",
-      bottomColor: "#7a56b8",
-      shoeColor: "#8f5e36",
-    },
-  },
-  nuh: {
-    name: "Nuh",
-    roleTitle: "Pembangun Bahtera Iman",
-    quotes: [
-      "Merpati membawa daun zaitun segar — tanda janji pemulihan Tuhan tidak pernah gagal.",
-      "Pelangi di awan menjadi tanda perjanjian kekal antara Allah dengan bumi.",
-      "Ketaatan hari demi hari membangun perlindungan bahkan sebelum hujan turun.",
-    ],
-    appearance: {
-      skin: "#c27d4c",
-      hairStyle: "patriarch",
-      hairColor: "#e4e7ed",
-      hatStyle: "none",
-      hatColor: "#6e553e",
-      eyeStyle: "beard_prophet",
-      accessory: "staff",
-      accessoryColor: "#8f5e36",
-      topStyle: "sackcloth",
-      topColor: "#6e553e",
-      bottomStyle: "long_robe",
-      bottomColor: "#543927",
-      shoeColor: "#4a3121",
-    },
-  },
-  daud: {
-    name: "Raja Daud",
-    roleTitle: "Pemazmur & Raja Sion",
-    quotes: [
-      "Tuhan adalah gembalaku, takkan kekurangan aku; Ia membaringkan aku di padang berumput hijau.",
-      "Satu hal telah kuminta kepada Tuhan: diam di rumah-Nya seumur hidupku.",
-      "Pujilah Tuhan dengan kecapi dan harpa, sebab kasih setia-Nya untuk selama-lamanya!",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "curly",
-      hairColor: "#6e4326",
-      hatStyle: "crown",
-      hatColor: "#f4c44e",
-      eyeStyle: "beard_wise",
-      accessory: "harp",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#be3438",
-      bottomStyle: "long_robe",
-      bottomColor: "#2f5696",
-      shoeColor: "#d9a74a",
-    },
-  },
-  salomo: {
-    name: "Raja Salomo",
-    roleTitle: "Raja Pembangun Bait Suci",
-    quotes: [
-      "Takut akan Tuhan adalah permulaan pengetahuan dan sumber segala hikmat.",
-      "Rumah ini kudirikan bagi nama Tuhan, agar setiap doa dari segala bangsa didengar dari surga.",
-      "Percayalah kepada Tuhan dengan segenap hatimu, dan jangan bersandar kepada pengertianmu sendiri.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "prophet",
-      hairColor: "#242024",
-      hatStyle: "crown",
-      hatColor: "#f4c44e",
-      eyeStyle: "beard_wise",
-      accessory: "scroll",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#7a56b8",
-      bottomStyle: "long_robe",
-      bottomColor: "#7a3b34",
-      shoeColor: "#d9a74a",
-    },
-  },
-  ester: {
-    name: "Ratu Ester",
-    roleTitle: "Ratu Pemberani",
-    quotes: [
-      "Siapa tahu, mungkin justru untuk saat seperti inilah engkau beroleh kedudukan ini.",
-      "Doa dan puasa menyatukan hati umat ketika menghadapi badai yang berat.",
-      "Keberanian sejati lahir dari kasih kepada Tuhan dan sesama.",
-    ],
-    appearance: {
-      skin: "#fae0cb",
-      hairStyle: "long",
-      hairColor: "#242024",
-      hatStyle: "crown",
-      hatColor: "#f4c44e",
-      eyeStyle: "gentle",
-      accessory: "sash",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#7a56b8",
-      bottomStyle: "long_robe",
-      bottomColor: "#5b4a73",
-      shoeColor: "#d9a74a",
-    },
-  },
-  daniel: {
-    name: "Nabi Daniel",
-    roleTitle: "Nabi Doa & Hikmat",
-    quotes: [
-      "Tiga kali sehari jendela terbuka ke arah Yerusalem — doa tidak pernah terhalang oleh jarak.",
-      "Allah kita sanggup menutup mulut singa dan melepaskan orang yang berharap kepada-Nya.",
-      "Orang-orang bijaksana akan bercahaya seperti cahaya cakrawala.",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "prophet",
-      hairColor: "#3f2a1d",
-      hatStyle: "none",
-      hatColor: "#7a56b8",
-      eyeStyle: "beard_wise",
-      accessory: "scroll",
-      accessoryColor: "#8f5e36",
-      topStyle: "prophet_robe",
-      topColor: "#2f5696",
-      bottomStyle: "long_robe",
-      bottomColor: "#5b4a73",
-      shoeColor: "#6e4328",
-    },
-  },
-  elia: {
-    name: "Nabi Elia",
-    roleTitle: "Nabi Gunung Karmel",
-    quotes: [
-      "Tuhan bukan hanya dalam badai dan api, Ia juga berbisik dalam angin sepoi-sepoi basa.",
-      "Berbaliklah kepada Tuhan dengan segenap hati, maka Ia menjawab dengan kuasa-Nya.",
-      "Tepung dalam tempayan dan minyak dalam buli-buli tidak akan habis oleh pemeliharaan-Nya.",
-    ],
-    appearance: {
-      skin: "#c27d4c",
-      hairStyle: "patriarch",
-      hairColor: "#8e8f96",
-      hatStyle: "none",
-      hatColor: "#c86d49",
-      eyeStyle: "beard_prophet",
-      accessory: "staff",
-      accessoryColor: "#8f5e36",
-      topStyle: "sackcloth",
-      topColor: "#6e553e",
-      bottomStyle: "long_robe",
-      bottomColor: "#543927",
-      shoeColor: "#4a3121",
-    },
-  },
-  yeremia: {
-    name: "Nabi Yeremia",
-    roleTitle: "Saksi Tukang Periuk",
-    quotes: [
-      "Seperti tanah liat di tangan penjunan, demikianlah hidup kita dibentuk Tuhan dengan sabar.",
-      "Tuhan merancang rancangan damai sejahtera, bukan rancangan kecelakaan, untuk hari depan yang penuh harapan.",
-      "Apabila engkau mencari Tuhan dengan segenap hati, engkau akan menemui-Nya.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "prophet",
-      hairColor: "#543927",
-      hatStyle: "shepherd_wrap",
-      hatColor: "#cbb894",
-      eyeStyle: "beard_wise",
-      accessory: "scroll",
-      accessoryColor: "#8f5e36",
-      topStyle: "prophet_robe",
-      topColor: "#c86d49",
-      bottomStyle: "long_robe",
-      bottomColor: "#6e553e",
-      shoeColor: "#6e4328",
-    },
-  },
-  rut: {
-    name: "Rut",
-    roleTitle: "Pemungut Gandum Setia",
-    quotes: [
-      "Ke mana engkau pergi, ke situ jugalah aku pergi; bangsamu adalah bangsaku, Allahmu adalah Allahku.",
-      "Di ladang Betlehem, kerja keras yang setia dipertemukan dengan kemurahan hati Tuhan.",
-      "Berlindunglah di bawah sayap Tuhan, karena Ia memberi upah yang penuh.",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "braided",
-      hairColor: "#3f2a1d",
-      hatStyle: "shepherd_wrap",
-      hatColor: "#d9a74a",
-      eyeStyle: "gentle",
-      accessory: "none",
-      accessoryColor: "#c86d49",
-      topStyle: "shepherd_tunic",
-      topColor: "#c86d49",
-      bottomStyle: "tunic_skirt",
-      bottomColor: "#cbb894",
-      shoeColor: "#8f5e36",
-    },
-  },
-  maria: {
-    name: "Maria",
-    roleTitle: "Ibu Yesus",
-    quotes: [
-      "Jiwaku memuliakan Tuhan, dan hatiku bergembira karena Allah, Juruselamatku!",
-      "Simpanlah segala perkara dan firman Tuhan dengan tenang di dalam hatimu.",
-      "Sesungguhnya aku ini adalah hamba Tuhan; jadilah padaku menurut perkataan-Mu.",
-    ],
-    appearance: {
-      skin: "#f4cba6",
-      hairStyle: "long",
-      hairColor: "#3f2a1d",
-      hatStyle: "veil",
-      hatColor: "#4c82d4",
-      eyeStyle: "gentle",
-      accessory: "none",
-      accessoryColor: "#fcfaf5",
-      topStyle: "prophet_robe",
-      topColor: "#fcfaf5",
-      bottomStyle: "long_robe",
-      bottomColor: "#2f5696",
-      shoeColor: "#c9935b",
-    },
-  },
-  yusuf_nazaret: {
-    name: "Yusuf Nazaret",
-    roleTitle: "Tukang Kayu Nazaret",
-    quotes: [
-      "Dari bengkel kayu di Nazaret hingga palungan Betlehem, ketaatan menjaga keluarga kudus.",
-      "Lakukan setiap pekerjaan dengan jujur, tekun, dan rasa hormat di hadapan Tuhan.",
-      "Ketika Tuhan memberi petunjuk di dalam doa, langkahkan kaki tanpa ragu.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "short",
-      hairColor: "#3f2a1d",
-      hatStyle: "shepherd_wrap",
-      hatColor: "#cbb894",
-      eyeStyle: "beard_wise",
-      accessory: "staff",
-      accessoryColor: "#8f5e36",
-      topStyle: "shepherd_tunic",
-      topColor: "#6e553e",
-      bottomStyle: "shepherd_pants",
-      bottomColor: "#543927",
-      shoeColor: "#4a3121",
-    },
-  },
-  yusuf_mesir: {
-    name: "Yusuf",
-    roleTitle: "Pengelola Lumbung Mesir",
-    quotes: [
-      "Kamu mereka-rekakan yang jahat terhadap aku, tetapi Allah mereka-rekakannya untuk kebaikan.",
-      "Di masa kelimpahan, bersiaplah dengan bijaksana agar dapat menjadi berkat bagi sesama.",
-      "Pengampunan membebaskan hati dan memulihkan persaudaraan yang retak.",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "short",
-      hairColor: "#242024",
-      hatStyle: "turban",
-      hatColor: "#f4c44e",
-      eyeStyle: "happy",
-      accessory: "sash",
-      accessoryColor: "#4c82d4",
-      topStyle: "multicolor",
-      topColor: "#be3438",
-      bottomStyle: "long_robe",
-      bottomColor: "#2f5696",
-      shoeColor: "#d9a74a",
-    },
-  },
-  simeon: {
-    name: "Simeon",
-    roleTitle: "Penunggu Penghiburan Israel",
-    quotes: [
-      "Mataku telah melihat keselamatan yang dari pada-Mu, terang bagi segala bangsa!",
-      "Penantian yang setia di Bait Allah selalu berujung pada sukacita janji-Nya.",
-      "Kiranya damai sejahtera dari Yerusalem menyertai perjalananmu hari ini.",
-    ],
-    appearance: {
-      skin: "#f4cba6",
-      hairStyle: "patriarch",
-      hairColor: "#e4e7ed",
-      hatStyle: "turban",
-      hatColor: "#f2eadb",
-      eyeStyle: "beard_prophet",
-      accessory: "scroll",
-      accessoryColor: "#d9a74a",
-      topStyle: "prophet_robe",
-      topColor: "#f2eadb",
-      bottomStyle: "long_robe",
-      bottomColor: "#e6dcc8",
-      shoeColor: "#8f5e36",
-    },
-  },
-  yohanes_pembaptis: {
-    name: "Yohanes Pembaptis",
-    roleTitle: "Penyeru di Sungai Yordan",
-    quotes: [
-      "Persiapkanlah jalan untuk Tuhan, luruskanlah jalan bagi-Nya!",
-      "Lihatlah Anak Domba Allah, yang menghapus dosa dunia!",
-      "Ia harus makin besar, tetapi aku harus makin kecil.",
-    ],
-    appearance: {
-      skin: "#c27d4c",
-      hairStyle: "nazirite",
-      hairColor: "#3f2a1d",
-      hatStyle: "none",
-      hatColor: "#6e553e",
-      eyeStyle: "beard_prophet",
-      accessory: "staff",
-      accessoryColor: "#8f5e36",
-      topStyle: "sackcloth",
-      topColor: "#6e553e",
-      bottomStyle: "tunic_skirt",
-      bottomColor: "#543927",
-      shoeColor: "#4a3121",
-    },
-  },
-  petrus: {
-    name: "Rasul Petrus",
-    roleTitle: "Penjala Manusia",
-    quotes: [
-      "Tuhan, kepada siapakah kami akan pergi? Perkataan-Mu adalah perkataan hidup yang kekal.",
-      "Di tepi Danau Galilea, Yesus memanggil kami meninggalkan jala untuk mengikut Dia.",
-      "Serahkanlah segala kekuatiranmu kepada-Nya, sebab Ia yang memelihara kamu!",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "curly",
-      hairColor: "#3f2a1d",
-      hatStyle: "none",
-      hatColor: "#2f5696",
-      eyeStyle: "beard_wise",
-      accessory: "staff",
-      accessoryColor: "#8f5e36",
-      topStyle: "fisherman",
-      topColor: "#4c82d4",
-      bottomStyle: "cuffed_linen",
-      bottomColor: "#cbb894",
-      shoeColor: "#6e4328",
-    },
-  },
-  yohanes_rasul: {
-    name: "Rasul Yohanes",
-    roleTitle: "Rasul Kasih",
-    quotes: [
-      "Marilah kita saling mengasihi, sebab kasih itu berasal dari Allah.",
-      "Terang itu bercahaya di dalam kegelapan, dan kegelapan itu tidak menguasainya.",
-      "Kasih yang sempurna melenyapkan ketakutan dan memenuhi hati dengan damai.",
-    ],
-    appearance: {
-      skin: "#f4cba6",
-      hairStyle: "long",
-      hairColor: "#543927",
-      hatStyle: "none",
-      hatColor: "#f2eadb",
-      eyeStyle: "gentle",
-      accessory: "scroll",
-      accessoryColor: "#f4c44e",
-      topStyle: "prophet_robe",
-      topColor: "#be3438",
-      bottomStyle: "long_robe",
-      bottomColor: "#e6dcc8",
-      shoeColor: "#8f5e36",
-    },
-  },
-  perempuan_samaria: {
-    name: "Perempuan Samaria",
-    roleTitle: "Saksi Sumur Yakub",
-    quotes: [
-      "Barangsiapa minum air yang diberikan Yesus, ia tidak akan haus lagi untuk selama-lamanya!",
-      "Di Sumur Yakub ini aku belajar bahwa Allah mencari penyembah dalam roh dan kebenaran.",
-      "Mari melihat Dia yang tahu seluruh hidupku namun tetap mengasihi dengan tulus.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "long",
-      hairColor: "#242024",
-      hatStyle: "veil",
-      hatColor: "#c86d49",
-      eyeStyle: "happy",
-      accessory: "sash",
-      accessoryColor: "#4c82d4",
-      topStyle: "shepherd_tunic",
-      topColor: "#d9a74a",
-      bottomStyle: "long_robe",
-      bottomColor: "#7a3b34",
-      shoeColor: "#8f5e36",
-    },
-  },
-  marta: {
-    name: "Marta dari Betania",
-    roleTitle: "Penjamu Rumah Betania",
-    quotes: [
-      "Selamat datang di rumah kami! Hanya satu yang perlu: duduk mendengar firman Tuhan.",
-      "Pelayanan yang lahir dari sukacita membuat setiap tamu merasa dikasihi.",
-      "Yesus adalah kebangkitan dan hidup — siapa percaya kepada-Nya akan hidup.",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "braided",
-      hairColor: "#3f2a1d",
-      hatStyle: "veil",
-      hatColor: "#3d6b5e",
-      eyeStyle: "gentle",
-      accessory: "none",
-      accessoryColor: "#8f5e36",
-      topStyle: "shepherd_tunic",
-      topColor: "#3d6b5e",
-      bottomStyle: "long_robe",
-      bottomColor: "#e6dcc8",
-      shoeColor: "#6e4328",
-    },
-  },
-  lidia: {
-    name: "Lidia",
-    roleTitle: "Penjual Kain Ungu",
-    quotes: [
-      "Tuhan membuka hatiku untuk menyambut firman; mari singgah bersekutu bersama kami.",
-      "Kain ungu terbaik ini kupersembahkan untuk melayani pekerjaan Injil dengan sukacita.",
-      "Keramahan membuka pintu bagi terang Injil di setiap kota.",
-    ],
-    appearance: {
-      skin: "#f4cba6",
-      hairStyle: "braided",
-      hairColor: "#543927",
-      hatStyle: "veil",
-      hatColor: "#7a56b8",
-      eyeStyle: "happy",
-      accessory: "sash",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#7a56b8",
-      bottomStyle: "long_robe",
-      bottomColor: "#5b4a73",
-      shoeColor: "#8f5e36",
-    },
-  },
-  paulus: {
-    name: "Rasul Paulus",
-    roleTitle: "Rasul Segala Bangsa",
-    quotes: [
-      "Segala perkara dapat kutanggung di dalam Dia yang memberi kekuatan kepadaku.",
-      "Demikianlah tinggal ketiga hal ini: iman, pengharapan, dan kasih; yang paling besar ialah kasih.",
-      "Bersukacitalah senantiasa dalam Tuhan! Sekali lagi kukatakan: Bersukacitalah!",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "short",
-      hairColor: "#543927",
-      hatStyle: "none",
-      hatColor: "#f2eadb",
-      eyeStyle: "beard_wise",
-      accessory: "scroll",
-      accessoryColor: "#8f5e36",
-      topStyle: "prophet_robe",
-      topColor: "#7a3b34",
-      bottomStyle: "long_robe",
-      bottomColor: "#6e553e",
-      shoeColor: "#6e4328",
-    },
-  },
-  ezra: {
-    name: "Imam Ezra",
-    roleTitle: "Ahli Kitab Taurat",
-    quotes: [
-      "Sukacita karena Tuhan itulah perlindunganmu dan kekuatanmu setiap pagi.",
-      "Bukalah gulungan Kitab Suci dengan teliti, lakukanlah, dan ajarkanlah kepada sesama.",
-      "Firman Tuhan itu pelita bagi kaki kita dan terang bagi jalan kita.",
-    ],
-    appearance: {
-      skin: "#d99866",
-      hairStyle: "patriarch",
-      hairColor: "#8e8f96",
-      hatStyle: "turban",
-      hatColor: "#2f5696",
-      eyeStyle: "beard_prophet",
-      accessory: "scroll",
-      accessoryColor: "#f4c44e",
-      topStyle: "prophet_robe",
-      topColor: "#f2eadb",
-      bottomStyle: "long_robe",
-      bottomColor: "#2f5696",
-      shoeColor: "#6e4328",
-    },
-  },
-  zakeus: {
-    name: "Zakeus",
-    roleTitle: "Warga Yerikho yang Bertobat",
-    quotes: [
-      "Hari ini telah terjadi keselamatan kepada rumahku! Tuhan memanggilku dari atas pohon ara.",
-      "Setengah dari milikku kuberikan kepada orang miskin dengan hati penuh sukacita!",
-      "Tidak ada orang yang terlalu kecil atau terlalu jauh untuk dijangkau kasih Yesus.",
-    ],
-    appearance: {
-      skin: "#eab586",
-      hairStyle: "short",
-      hairColor: "#543927",
-      hatStyle: "turban",
-      hatColor: "#d9a74a",
-      eyeStyle: "happy",
-      accessory: "sash",
-      accessoryColor: "#f4c44e",
-      topStyle: "royal_mantle",
-      topColor: "#c86d49",
-      bottomStyle: "shepherd_pants",
-      bottomColor: "#6e553e",
-      shoeColor: "#8f5e36",
-    },
-  },
-  yosua: {
-    name: "Yosua",
-    roleTitle: "Panglima Penjaga Kanaan",
-    quotes: [
-      "Kuatkan dan teguhkanlah hatimu! Jangan kecut dan tawar hati, sebab Tuhan menyertaimu.",
-      "Aku dan seisi rumahku, kami akan beribadah kepada Tuhan!",
-      "Sangkakala iman meruntuhkan tembok penghalang di hadapan umat yang percaya.",
-    ],
-    appearance: {
-      skin: "#c27d4c",
-      hairStyle: "short",
-      hairColor: "#3f2a1d",
-      hatStyle: "helmet",
-      hatColor: "#be3438",
-      eyeStyle: "beard_wise",
-      accessory: "cape",
-      accessoryColor: "#be3438",
-      topStyle: "armor",
-      topColor: "#d9a74a",
-      bottomStyle: "tunic_skirt",
-      bottomColor: "#6e553e",
-      shoeColor: "#4a3121",
-    },
-  },
-  nikodemus: {
-    name: "Nikodemus",
-    roleTitle: "Pengajar Israel",
-    quotes: [
-      "Karena begitu besar kasih Allah akan dunia ini, sehingga Ia mengaruniakan Anak-Nya yang tunggal.",
-      "Kelahiran baru oleh Roh membawa terang yang menerangi setiap keraguan.",
-      "Datanglah kepada Terang itu agar segala perbuatan kita nyata dilakukan dalam Allah.",
-    ],
-    appearance: {
-      skin: "#f4cba6",
-      hairStyle: "patriarch",
-      hairColor: "#8e8f96",
-      hatStyle: "turban",
-      hatColor: "#7a56b8",
-      eyeStyle: "beard_wise",
-      accessory: "scroll",
-      accessoryColor: "#8f5e36",
-      topStyle: "royal_mantle",
-      topColor: "#2f5696",
-      bottomStyle: "long_robe",
-      bottomColor: "#5b4a73",
-      shoeColor: "#6e4328",
-    },
-  },
-};
+const BIBLICAL_INTERIOR_NPCS = BIBLICAL_NPCS;
 
 const THEME_NPC_SPOTS = {
   temple_sanctuary: [
@@ -1281,33 +700,63 @@ const THEME_NPC_SPOTS = {
     [-2.85, -1.45, 0.38],
     [2.85, -1.45, -0.38],
   ],
+  sinai_horeb: [
+    [-2.0, -0.8, 0.35],
+    [2.05, -0.85, -0.35],
+  ],
+  nineveh_repentance: [
+    [-1.85, -0.85, 0.32],
+    [2.0, -0.85, -0.32],
+  ],
+  bethel_sanctuary: [
+    [-2.05, -0.85, 0.34],
+    [2.05, -0.85, -0.34],
+  ],
 };
 
 function selectInteriorNpcs(creation, theme) {
   const fullText = `${creation?.name || ""} ${creation?.description || ""}`.toLowerCase();
   const pick = (...keys) => keys.map((k) => BIBLICAL_INTERIOR_NPCS[k]).filter(Boolean);
 
+  if (/\b(ninewe|pohon\s+jarak|pertobatan)\b/.test(fullText)) return pick("raja_ninewe", "yunus");
+  if (/\b(mamre|makhpela|hebron)\b/.test(fullText)) return pick("sara", "abraham");
+  if (/\b(betel|tangga\s+yakub|tangga\s+surga)\b/.test(fullText)) return pick("ribka", "abraham");
+  if (/\b(sinai|horeb|semak\s+berapi)\b/.test(fullText)) return pick("musa", "harun");
+  if (/\b(yope|yunus|tarsis|ikan\s+besar)\b/.test(fullText)) return pick("yunus", "nuh");
+  if (/\b(magdala|magdalena)\b/.test(fullText)) return pick("maria_magdalena", "maria");
+  if (/\b(betsaida|lima\s+roti|dua\s+ikan)\b/.test(fullText)) return pick("petrus", "tomas");
+  if (/\b(abraham|bersyeba|kafilah)\b/.test(fullText)) return pick("abraham", "sara");
+  if (/\b(karmel|elia)\b/.test(fullText)) return pick("elia", "yosua");
+  if (/\b(adulam)\b/.test(fullText)) return pick("daud", "gideon");
+  if (/\b(gilgal|dua\s+belas\s+batu)\b/.test(fullText)) return pick("yosua", "harun");
   if (/\b(kapernaum|petrus|nelayan|jala)\b/.test(fullText)) return pick("petrus", "yohanes_rasul");
   if (/\b(samaria|sumur\s+yakub|sikhar)\b/.test(fullText)) return pick("perempuan_samaria", "yohanes_rasul");
   if (/\b(yordan|baptis|pembaptisan)\b/.test(fullText)) return pick("yohanes_pembaptis", "elia");
   if (/\b(zakeus)\b/.test(fullText)) return pick("zakeus", "paulus");
   if (/\b(yerikho|rahab)\b/.test(fullText)) return pick("yosua", "zakeus");
   if (/\b(betania|marta)\b/.test(fullText)) return pick("marta", "maria");
-  if (/\b(lidia|tiatira|ungu)\b/.test(fullText)) return pick("lidia", "paulus");
+  if (/\b(lidia|tiatira|ungu)\b/.test(fullText)) return pick("lidia", "barnabas");
   if (/\b(nazaret|tukang\s+kayu|kana)\b/.test(fullText)) return pick("yusuf_nazaret", "maria");
   if (/\b(betlehem|palungan|kandang|majus|efrata)\b/.test(fullText)) return pick("maria", "yusuf_nazaret");
   if (/\b(rut|boas|jelai)\b/.test(fullText)) return pick("rut", "daud");
   if (/\b(ester|susan)\b/.test(fullText)) return pick("ester", "daniel");
-  if (/\b(daniel)\b/.test(fullText)) return pick("daniel", "elia");
+  if (/\b(daniel|gua\s+singa)\b/.test(fullText)) return pick("daniel", "elia");
   if (/\b(bahtera|nuh)\b/.test(fullText)) return pick("nuh", "yohanes_rasul");
   if (/\b(salomo)\b/.test(fullText)) return pick("salomo", "simeon");
   if (/\b(daud|sion)\b/.test(fullText)) return pick("daud", "salomo");
-  if (/\b(musa|tabernakel|sinai|harun)\b/.test(fullText)) return pick("musa", "harun");
+  if (/\b(musa|tabernakel|harun)\b/.test(fullText)) return pick("musa", "harun");
+  if (/\b(debora|hakim)\b/.test(fullText)) return pick("debora", "gideon");
   if (/\b(ezra|berea)\b/.test(fullText)) return pick("ezra", "paulus");
   if (/\b(yeremia|periuk)\b/.test(fullText)) return pick("yeremia", "lidia");
   if (/\b(nikodemus)\b/.test(fullText)) return pick("nikodemus", "yohanes_rasul");
 
   switch (theme) {
+    case "sinai_horeb":
+      return pick("musa", "harun");
+    case "nineveh_repentance":
+      return pick("raja_ninewe", "nahum");
+    case "bethel_sanctuary":
+      return pick("sara", "ribka");
     case "temple_sanctuary":
       return pick("salomo", "simeon");
     case "tabernacle_tent":
@@ -2248,7 +1697,7 @@ function buildProceduralRoom(creation) {
     addCedarBench(vox, -9, 2, 9, 6, "-z", "oak", "cedar");
     boxObstacles.push({ minX: -1.5, maxX: 1.5, minZ: 0.25, maxZ: 1.05 });
     registerSeatHotspot("prayer_bench", 0, 4 * s, 0, 0, 10 * s, "Berdoa");
-  } else {
+  } else if (theme !== "sinai_horeb" && theme !== "nineveh_repentance" && theme !== "bethel_sanctuary") {
     // `upper_room`: Ruang Atas Perjamuan Kudus / Rumah Emaus / Rumah Maria Ibu Markus
     // Meja Perjamuan Panjang dengan Roti Tidak Beragi & Piala Anggur + 6 Tempayan Batu
     vox.box(-14, 0, -18, 14, 5, -8, "woodDark");
@@ -2302,6 +1751,177 @@ function buildProceduralRoom(creation) {
     registerSeatHotspot("feast_bench_l", -9 * s, -2 * s, 0, -9 * s, 5 * s, "Duduk di Meja");
     registerSeatHotspot("feast_bench_r", 9 * s, -2 * s, 0, 9 * s, 5 * s, "Duduk di Meja");
     addOliveTreePot(vox, -26, 22);
+  } else if (theme === "sinai_horeb") {
+    // Gunung Horeb & Kemah Suci Sinai: Dua Loh Batu Sepuluh Perintah, Semak Berapi Menyala, Tabut Perjanjian & Tiang Awan
+    for (const [cx, cz] of [[-22, -20], [22, -20], [-22, 8], [22, 8]]) {
+      vox.box(cx, 0, cz, cx + 2, 2, cz + 2, "bronze");
+      vox.box(cx, 2, cz, cx + 2, 26, cz + 2, "cedar");
+      circleObstacles.push({ x: (cx + 1) * s, z: (cz + 1) * s, r: 0.36 });
+    }
+    // Podium Batu Horeb & Dua Loh Batu Taurat
+    vox.box(-10, 0, -32, 10, 2, -22, "stone");
+    vox.box(-6, 2, -29, -1, 12, -26, "#b8c0c8");
+    vox.box(1, 2, -29, 6, 12, -26, "#b8c0c8");
+    fineVox.box(-10, 8, -50, -3, 19, -49, "gold", 0.3);
+    fineVox.box(3, 8, -50, 10, 19, -49, "gold", 0.3);
+    boxObstacles.push({ minX: -1.7, maxX: 1.7, minZ: -5.1, maxZ: -3.45 });
+
+    // Semak Berapi yang Tidak Terbakar di tengah-belakang
+    vox.box(-5, 0, -17, 5, 3, -9, "stone");
+    vox.box(-1, 3, -14, 1, 8, -12, "woodDark");
+    vox.sphere(0, 10, -13, 4.4, 3.6, 4.0, "leaf");
+    boxObstacles.push({ minX: -1.0, maxX: 1.0, minZ: -2.85, maxZ: -1.45 });
+
+    const bushVox = new Vox(1811);
+    bushVox.sphere(0, 2.5, 0, 3.8, 3.6, 3.6, "fire", 1.55);
+    bushVox.sphere(0, 4.2, 0, 2.4, 3.2, 2.4, "amber", 1.85);
+    const bushFlameMesh = registerMesh(buildVoxelMesh(bushVox, { scale: sf, castShadow: false, depthLayer: 3 }));
+    bushFlameMesh.position.set(0, 8.2 * s, -13 * s);
+    group.add(bushFlameMesh);
+
+    let bushGlow = 0;
+    hotspots.push({
+      id: "approach_bush",
+      kind: "interior_prop",
+      label: "Dekati Semak Berapi",
+      x: 0,
+      y: 1.35,
+      z: -12 * s,
+      onTrigger: () => {
+        bushGlow = 1.0;
+        playSoftNoise(0.24, 0.04);
+        playChime([329.63, 440, 554.37, 659.25], 0.08, 0.24, "triangle", 0.055);
+      },
+    });
+    animHooks.push((dt, t) => {
+      bushGlow = Math.max(0, bushGlow - dt * 0.36);
+      const pulse = 1 + Math.sin(t * 8.6) * 0.12 + bushGlow * 0.42;
+      bushFlameMesh.scale.set(1 + bushGlow * 0.14, pulse, 1 + bushGlow * 0.14);
+      accentLight.color.setHex(0xff9c42);
+      accentLight.position.set(0, 1.65, -13 * s);
+      accentLight.intensity = 1.9 + Math.sin(t * 7.8) * 0.25 + bushGlow * 1.5;
+    });
+
+    // Buli-buli Manna & Bejana Pembasuhan di kanan
+    vox.cylinderAxis("y", 15, -14, 0, 5, 3.2, "bronze");
+    vox.cylinderAxis("y", 15, -14, 5, 6, 2.6, "#58b8e6", 0.4);
+    circleObstacles.push({ x: 15 * s, z: -14 * s, r: 0.6 });
+
+    addCedarBench(vox, -16, 4, -6, 8, "-z", "oak", "cedar", pal.accent);
+    boxObstacles.push({ minX: -2.6, maxX: -0.95, minZ: 0.58, maxZ: 1.35 });
+    registerSeatHotspot("sinai_bench", -11 * s, 6 * s, 0, -11 * s, 11.5 * s, "Duduk Berdoa");
+  } else if (theme === "nineveh_repentance") {
+    // Istana & Balai Pertobatan Ninewe / Pondok Yunus: Dekrit Pertobatan Raja, Wadah Abu Pertobatan, & Pohon Jarak Teduh
+    for (const [cx, cz] of [[-22, -22], [22, -22], [-22, 8], [22, 8]]) {
+      vox.box(cx - 2, 0, cz - 2, cx + 2, 26, cz + 2, "limestone");
+      vox.box(cx - 2, 23, cz - 2, cx + 2, 26, cz + 2, "terracotta");
+      circleObstacles.push({ x: cx * s, z: cz * s, r: 0.45 });
+    }
+    // Singgasana yang Ditinggalkan Raja (tirai kain kabung) & Dekrit Raja
+    vox.box(-9, 0, -32, 9, 2, -22, "stone");
+    vox.box(-4, 2, -30, 4, 14, -27, "bronze");
+    vox.box(-3, 2, -27, 3, 5, -24, "#7a5e48"); // Kain kabung di atas takhta kosong
+    boxObstacles.push({ minX: -1.55, maxX: 1.55, minZ: -5.1, maxZ: -3.55 });
+
+    // Mezbah & Bak Abu Pertobatan dengan Dekrit Raja Ninewe di tengah
+    vox.box(-7, 0, -16, 7, 4, -8, "stone");
+    vox.box(-5, 4, -14, 5, 5, -10, "#9b958e"); // Abu pertobatan
+    addTorahScroll(fineVox, 0, 10, -24, "#f4e6c8");
+    boxObstacles.push({ minX: -1.25, maxX: 1.25, minZ: -2.7, maxZ: -1.2 });
+
+    // Pohon Jarak Rindang Yunus di kanan
+    vox.box(14, 0, -19, 17, 10, -16, "cedar");
+    vox.sphere(15.5, 13, -17.5, 6.2, 4.2, 6.2, "leaf");
+    vox.sphere(17.5, 11.5, -15.5, 3.8, 2.8, 3.8, "leafLight");
+    circleObstacles.push({ x: 15.5 * s, z: -17.5 * s, r: 0.72 });
+
+    const heraldVox = new Vox(1821);
+    heraldVox.box(-3, 0, -2, 3, 2, 2, "warmGlow", 1.45);
+    const heraldGlow = registerMesh(buildVoxelMesh(heraldVox, { scale: sf, castShadow: false, depthLayer: 3 }));
+    heraldGlow.position.set(0, 5.8 * s, -12 * s);
+    group.add(heraldGlow);
+
+    let cryBoost = 0;
+    hotspots.push({
+      id: "nineveh_decree",
+      kind: "interior_prop",
+      label: "Baca Seruan Pertobatan",
+      x: 0,
+      y: 1.15,
+      z: -12 * s,
+      onTrigger: () => {
+        cryBoost = 1.0;
+        playChime([392, 493.88, 587.33], 0.08, 0.24, "triangle", 0.055);
+      },
+    });
+    animHooks.push((dt, t) => {
+      cryBoost = Math.max(0, cryBoost - dt * 0.4);
+      heraldGlow.scale.setScalar(1 + Math.sin(t * 4.5) * 0.08 + cryBoost * 0.35);
+      accentLight.color.setHex(0xffd088);
+      accentLight.position.set(0, 1.5, -12 * s);
+      accentLight.intensity = 1.65 + Math.sin(t * 5) * 0.14 + cryBoost * 1.35;
+    });
+
+    addCedarBench(vox, -20, 4, -8, 8, "-z", "stone", "cedar");
+    boxObstacles.push({ minX: -3.25, maxX: -1.25, minZ: 0.58, maxZ: 1.35 });
+    registerSeatHotspot("nineveh_bench", -14 * s, 6 * s, 0, -14 * s, 11.5 * s, "Duduk Merenung");
+  } else if (theme === "bethel_sanctuary") {
+    // Tugu Betel & Tangga Surga Yakub / Perkemahan Mamre & Sumur Ribka: Tangga Emas Ke Atas, Tugu Batu Terurap, & Sumur Mamre
+    for (const [cx, cz] of [[-20, -18], [20, -18], [-20, 8], [20, 8]]) {
+      vox.box(cx - 1, 0, cz - 1, cx + 2, 26, cz + 2, "limestone");
+      circleObstacles.push({ x: cx * s, z: cz * s, r: 0.42 });
+    }
+    // Tangga Surga Betel menjulang menuju cahaya surgawi di dinding belakang
+    vox.box(-7, 0, -31, -5, 29, -29, "gold");
+    vox.box(5, 0, -31, 7, 29, -29, "gold");
+    for (let sy = 4; sy <= 26; sy += 4) {
+      vox.box(-5, sy, -31, 5, sy + 1, -29, "gold", 0.55);
+    }
+    // Tugu Batu Betel terurap minyak di depan tangga
+    vox.box(-3, 0, -25, 3, 7, -19, "stone");
+    vox.box(-2, 7, -24, 2, 9, -20, "amber", 0.6); // Minyak urapan berkilau
+    boxObstacles.push({ minX: -1.35, maxX: 1.35, minZ: -5.05, maxZ: -3.0 });
+
+    const ladderVox = new Vox(1831);
+    ladderVox.box(-5, 0, -2, 5, 16, 2, "warmGlow", 1.45);
+    const ladderGlow = registerMesh(buildVoxelMesh(ladderVox, { scale: sf, castShadow: false, depthLayer: 3 }));
+    ladderGlow.position.set(0, 12 * s, -27 * s);
+    group.add(ladderGlow);
+
+    let visionGlow = 0;
+    hotspots.push({
+      id: "bethel_ladder",
+      kind: "interior_prop",
+      label: "Pandang Tangga Surga",
+      x: 0,
+      y: 1.3,
+      z: -20 * s,
+      onTrigger: () => {
+        visionGlow = 1.0;
+        playChime([523.25, 659.25, 783.99, 1046.5], 0.08, 0.25, "sine", 0.06);
+      },
+    });
+    animHooks.push((dt, t) => {
+      visionGlow = Math.max(0, visionGlow - dt * 0.36);
+      ladderGlow.scale.setScalar(1 + Math.sin(t * 3.6) * 0.06 + visionGlow * 0.28);
+      accentLight.color.setHex(0xffe89c);
+      accentLight.position.set(0, 2.1, -22 * s);
+      accentLight.intensity = 1.85 + Math.sin(t * 4) * 0.18 + visionGlow * 1.45;
+    });
+
+    // Sumur Ribka & Meja Keramahan Mamre di kiri & kanan
+    vox.cylinderAxis("y", -15, -10, 0, 5, 3.2, "stone");
+    vox.cylinderAxis("y", -15, -10, 4, 5, 2.4, "#58b8e6", 0.45);
+    circleObstacles.push({ x: -15 * s, z: -10 * s, r: 0.62 });
+
+    vox.box(11, 0, -16, 22, 5, -9, "oak");
+    addClayAmphora(fineVox, 26, 10, -26, "terracotta");
+    fineVox.box(34, 10, -27, 40, 12, -23, "#e2a254"); // Roti perjamuan Mamre
+    boxObstacles.push({ minX: 1.75, maxX: 3.65, minZ: -2.65, maxZ: -1.45 });
+
+    addCedarBench(vox, -9, 4, 9, 8, "-z", "oak", "cedar", pal.accent);
+    boxObstacles.push({ minX: -1.5, maxX: 1.5, minZ: 0.58, maxZ: 1.35 });
+    registerSeatHotspot("bethel_bench", 0, 6 * s, 0, 0, 11.5 * s, "Duduk Merenung");
   }
 
   // ── 5. Interactive Bronze Oil Lamp Stand (`Nyalakan Pelita`) ───────────────
@@ -2339,8 +1959,10 @@ function buildProceduralRoom(creation) {
   // ── 6. Prominent Biblical Figures Inhabiting This Sanctuary ────────────────
   const roomNpcs = selectInteriorNpcs(creation, theme);
   const npcSpots = THEME_NPC_SPOTS[theme] || THEME_NPC_SPOTS.upper_room;
+  const roomNpcsState = [];
 
-  roomNpcs.forEach((npcSpec, idx) => {
+  roomNpcs.forEach((rawNpcSpec, idx) => {
+    const npcSpec = resolveNpcProfile(rawNpcSpec.key || rawNpcSpec.name, creation?.name || "");
     const spot = npcSpots[idx % npcSpots.length];
     const [nx, nz, defaultYaw] = spot;
     const appearance = sanitizeAppearance({
@@ -2370,20 +1992,32 @@ function buildProceduralRoom(creation) {
     let waveTimer = 0;
     let curYaw = wrapPi(Math.atan2(-(0 - nx), -(3.5 - nz)) || defaultYaw || Math.PI);
 
+    roomNpcsState.push({
+      npc: npcSpec,
+      x: nx,
+      z: nz,
+      getQuote: () => getContextAwareQuote(npcSpec, creation?.name || "", quoteIdx),
+    });
+
     hotspots.push({
       id: `talk_npc_${idx}`,
       kind: "interior_prop",
-      label: `Bicara · ${npcSpec.name}`,
+      label: `Dialog · ${npcSpec.name}`,
       x: nx,
       y: 1.25,
       z: nz,
       onTrigger: () => {
         waveTimer = 2.6;
-        const quotes = npcSpec.quotes || ["Damai sejahtera Tuhan menyertaimu."];
-        const spoken = quotes[quoteIdx % quotes.length];
+        const spoken = getContextAwareQuote(npcSpec, creation?.name || "", quoteIdx);
         quoteIdx++;
         playChime([523.25, 659.25, 783.99], 0.065, 0.2, "triangle", 0.055);
-        return { message: `${npcSpec.name} (${npcSpec.roleTitle}): "${spoken}"` };
+        return {
+          openDialogue: true,
+          npcProfile: npcSpec,
+          contextQuote: spoken,
+          buildingName: creation?.name || npcSpec.locationName,
+          message: `${npcSpec.name} (${npcSpec.roleTitle}): "${spoken}"`,
+        };
       },
     });
 
@@ -2452,6 +2086,24 @@ function buildProceduralRoom(creation) {
     boxObstacles,
     circleObstacles,
     hotspots,
+    findNearestNpc(lx, lz, maxDist = 4.4) {
+      let best = null;
+      let bestD = maxDist;
+      for (const entry of roomNpcsState) {
+        const d = Math.hypot(entry.x - lx, entry.z - lz);
+        if (d < bestD) {
+          bestD = d;
+          best = {
+            npcKey: entry.npc.key,
+            npcProfile: entry.npc,
+            quote: entry.getQuote(),
+            buildingName: creation?.name || entry.npc.locationName,
+            dist: d,
+          };
+        }
+      }
+      return best;
+    },
     step(dt, t, playerLocalPos = null) {
       for (let i = 0; i < animHooks.length; i++) {
         animHooks[i](dt, t, playerLocalPos);
@@ -2471,6 +2123,7 @@ export function createInteriorAndTransitSystem({
   scene,
   getCreationEntities,
   getWorld,
+  getVillagers,
   resolveExteriorWalkPosition,
 } = {}) {
   const safeResolveExterior =
@@ -2726,6 +2379,11 @@ export function createInteriorAndTransitSystem({
 
   function getCurrentCreation() {
     return activeCreation || null;
+  }
+
+  function getNearestInteriorNpc(localX = 0, localZ = 0, maxDist = 4.4) {
+    if (!activeRoom || typeof activeRoom.findNearestNpc !== "function") return null;
+    return activeRoom.findNearestNpc(localX, localZ, maxDist);
   }
 
   /**
@@ -3246,6 +2904,10 @@ export function createInteriorAndTransitSystem({
                 ok: true,
                 id: hs.id,
                 label: hs.label,
+                openDialogue: Boolean(res?.openDialogue),
+                npcProfile: res?.npcProfile || null,
+                contextQuote: res?.contextQuote || null,
+                buildingName: res?.buildingName || null,
                 message: typeof res === "string" ? res : res?.message || null,
               };
             },
@@ -3405,7 +3067,50 @@ export function createInteriorAndTransitSystem({
         };
       }
     }
-    return bestBench;
+    if (bestBench) return bestBench;
+
+    // 4e. Nearby Biblical villager outdoors (`getVillagers` within `< 4.2m`)
+    const villagersSrc = getVillagers?.();
+    if (villagersSrc) {
+      let bestNpcTarget = null;
+      let bestNpcScore = Infinity;
+      for (const ag of villagersSrc) {
+        if (!ag?.group?.visible || ag.state === "RIDING") continue;
+        const dx = ag.x - wx;
+        const dz = ag.z - wz;
+        const d = Math.hypot(dx, dz);
+        if (d >= 4.2) continue;
+        const dot = d > 1e-4 ? (dx * fwdX + dz * fwdZ) / d : 1;
+        if (dot < 0.1 && d > 1.8) continue;
+        const score = d * (1.3 - 0.45 * Math.max(0, dot));
+        if (score < bestNpcScore) {
+          bestNpcScore = score;
+          const v = ag.data || {};
+          const profile = resolveNpcProfile(v.biblicalKey || v.name, v.title || "Higayon Island");
+          const spoken = getContextAwareQuote(profile, v.title || "", 0);
+          bestNpcTarget = {
+            kind: "talk_villager",
+            id: ag.id,
+            label: `Dialog · ${profile.name}`,
+            keyHint: "E",
+            execute: () => {
+              playChime([523.25, 659.25, 783.99], 0.065, 0.2, "triangle", 0.055);
+              return {
+                ok: true,
+                openDialogue: true,
+                npcProfile: profile,
+                contextQuote: spoken,
+                buildingName: profile.locationName,
+                message: `${profile.name} (${profile.roleTitle}): "${spoken}"`,
+              };
+            },
+          };
+        }
+      }
+      if (bestNpcTarget) return bestNpcTarget;
+    }
+
+    return null;
   }
 
   // ── Simulation Step & Cleanup ──────────────────────────────────────────────
@@ -3470,6 +3175,7 @@ export function createInteriorAndTransitSystem({
     isInside,
     getCurrentRoomId,
     getCurrentCreation,
+    getNearestInteriorNpc,
     resolveInteriorWalkPosition,
     getInteriorFloorHeight,
 

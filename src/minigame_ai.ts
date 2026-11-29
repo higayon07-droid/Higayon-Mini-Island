@@ -63,7 +63,7 @@ function formatTicTacToePrompt(board: number[], validMoves: number[], creationNa
   ].join("\n");
 
   const systemPrompt = [
-    "You are Gemini Flash-Lite, playing Naughts & Crosses (Tic-Tac-Toe) at a stone park game table in GeminIsland (a sunlit 3D voxel village).",
+    "You are playing Naughts & Crosses (Tic-Tac-Toe) at a stone courtyard table in Higayon Island (a sunlit 3D Biblical voxel archipelago).",
     "You play 'O'. The human visitor plays 'X'.",
     "Play sharp, competitive Naughts & Crosses:",
     "1. If you have 2 'O's in a row/column/diagonal with an open 3rd cell, take the winning move immediately.",
@@ -103,7 +103,7 @@ function formatConnectFourPrompt(grid: number[][], validCols: number[], creation
   const landingDesc = validCols.map((c) => `col ${c} (lands at r${grid[c].indexOf(0)})`).join(", ");
 
   const systemPrompt = [
-    "You are Gemini Flash-Lite, playing 7x6 Connect Four on an outdoor voxel frame in GeminIsland.",
+    "You are playing 7x6 Connect Four on an outdoor courtyard frame in Higayon Island.",
     "You play 'O' (Gold). The human visitor plays 'X' (Red). Gravity drops each disc to the lowest empty row in the chosen column.",
     "Play strong tactical Connect Four:",
     "1. If dropping 'O' in any legal column completes 4-in-a-row horizontally, vertically, or diagonally, play that winning column immediately.",

@@ -163,6 +163,7 @@ export function createMultiplayerClient(options = {}) {
     multiplayerEnabled = true,
     getLocalPose,
     getLocalProfile,
+    getRoomPin,
     getExtraHeaders,
     onWorldMessage,
     onWelcome,
@@ -178,6 +179,10 @@ export function createMultiplayerClient(options = {}) {
   let disposed = false;
   let selfId = null;
   let onlineCount = 0;
+  let activeRoomPin = (() => {
+    const raw = typeof getRoomPin === "function" ? getRoomPin() : "PUBLIC";
+    return typeof raw === "string" && raw.trim() ? raw.trim().toUpperCase() : "PUBLIC";
+  })();
 
   // HTTP `/api/mp` fallback state when WebSocket upgrade is blocked by an iframe proxy
   let httpModeActive = false;
@@ -265,12 +270,22 @@ export function createMultiplayerClient(options = {}) {
     return normalizeClientPose(getLocalPose?.());
   }
 
+  function resolveCurrentRoomPin() {
+    const fromCb = typeof getRoomPin === "function" ? getRoomPin() : activeRoomPin;
+    const cleaned =
+      typeof fromCb === "string" ? fromCb.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+    activeRoomPin = cleaned && cleaned !== "PUBLIC" ? cleaned : "PUBLIC";
+    return activeRoomPin;
+  }
+
   function sendHello() {
     if (!multiplayerEnabled || !isConnected()) return false;
     const profile = resolveCurrentProfile();
     const pose = resolveCurrentPose();
+    const roomPin = resolveCurrentRoomPin();
     const ok = safeSendJson({
       t: "hello",
+      roomPin,
       name: profile.name,
       appearance: profile.appearance,
       ...pose,
@@ -279,6 +294,24 @@ export function createMultiplayerClient(options = {}) {
       lastSentPose = pose;
       lastPoseSentAt = Date.now();
       lastProfileSentAt = lastPoseSentAt;
+    }
+    return ok;
+  }
+
+  function setRoomPin(nextPin) {
+    const cleaned =
+      typeof nextPin === "string" ? nextPin.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+    activeRoomPin = cleaned && cleaned !== "PUBLIC" ? cleaned : "PUBLIC";
+    if (!multiplayerEnabled) return false;
+    if (!isConnected()) {
+      if (!ws && !httpModeActive) {
+        connect();
+      }
+      return false;
+    }
+    const ok = sendHello();
+    if (httpModeActive) {
+      void pumpHttpSync();
     }
     return ok;
   }
@@ -786,6 +819,8 @@ export function createMultiplayerClient(options = {}) {
     sendProfile,
     sendEmote,
     forcePoseSync,
+    setRoomPin,
+    getRoomPin: () => activeRoomPin,
     getSelfId: () => selfId,
     getOnlineCount: () => onlineCount,
     getTransport: () => (isWsOpen() ? "ws" : httpModeActive ? "http" : "connecting"),

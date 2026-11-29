@@ -1,9 +1,9 @@
-// GeminIsland — Endless Sunlit Voxel World Engine.
+// Higayon Island — Endless Sunlit Voxel World Engine.
 // Features:
 //  - Multi-biome voxel turf ground shader (clover meadow, sandy shore, misty moss, volcanic basalt w/ glowing magma cracks, snow frost, stone plaza, autumn grove, desert mesa) — 0 extra draw calls, 0 Z-fighting
 //  - 6 distinct path styles (asphalt road, winding dirt trail, cobblestone lane, timber boardwalk, volcanic ember trail, stepping flagstones)
 //  - Dynamic multi-scale 3D plot stake & construction scaffolding (tiny 1.4m up to colossal 22m+ volcano plots)
-//  - Physical 3D GeminIsland Contributor Signboard + optional live API micro-badges
+//  - Physical 3D Higayon Island Contributor Signboard + optional live API micro-badges
 //  - Camera-tracking texel-snapped 4096^2 PCF golden-hour shadows + GTAO + UnrealBloom + ACESFilmic + SMAA
 
 import * as THREE from "three";
@@ -60,6 +60,7 @@ import {
   getRegionById,
   getRegionSatelliteData,
 } from "./biblical_regions.js";
+import { getContextAwareQuote, resolveNpcProfile } from "./biblical_npcs.js";
 
 const CITY_SIGN_POS = [3.8, -10.8];
 const CITY_SIGN_YAW = 0.62;
@@ -351,18 +352,18 @@ function createContributorSignboard(maxAniso = 4) {
     }
 
     ctx.fillStyle = "#6b4f35";
-    ctx.font = "800 30px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.font = "800 28px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("KISAH ALKITAB", 256, 66);
+    ctx.fillText("HIGAYON ISLAND", 256, 66);
 
     ctx.fillStyle = "#18211b";
     ctx.font = "800 104px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
     ctx.fillText(String(n), 256, 148);
 
     ctx.fillStyle = "#267043";
-    ctx.font = "800 29px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
-    ctx.fillText("BANGUNAN", 256, 220);
+    ctx.font = "800 28px -apple-system, BlinkMacSystemFont, 'Inter', sans-serif";
+    ctx.fillText("KISAH ALKITAB", 256, 220);
 
     tex.needsUpdate = true;
   }
@@ -409,6 +410,45 @@ function createContributorSignboard(maxAniso = 4) {
 }
 
 const SKY_BANNER_GLYPHS = {
+  H: [
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "#######",
+    "#######",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+  ],
+  Y: [
+    "##...##",
+    "##...##",
+    "##...##",
+    ".##.##.",
+    "..###..",
+    "..###..",
+    "...##..",
+    "...##..",
+    "...##..",
+    "...##..",
+    "...##..",
+  ],
+  O: [
+    ".#####.",
+    "#######",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "##...##",
+    "#######",
+    ".#####.",
+  ],
   G: [
     ".#####.",
     "#######",
@@ -530,21 +570,22 @@ const SKY_BANNER_GLYPHS = {
 
 function createFloatingSkyBanner() {
   const group = new THREE.Group();
-  const text = "GEMINISLAND";
-  const voxScale = 0.56;
-  const letterGapCols = 2.1;
+  const text = "HIGAYON ISLAND";
+  const voxScale = 0.52;
+  const letterGapCols = 1.9;
 
   // Curated Hollywood-sign-meets-sky-whimsy vertical & depth stagger per letter
-  const staggerOffsetsY = [0.72, -0.82, 1.08, -0.56, 0.88, -0.94, 0.66, -0.78, 1.12, -0.58, 0.82];
-  const staggerOffsetsZ = [0.35, -0.42, 0.48, -0.28, 0.38, -0.46, 0.32, -0.38, 0.44, -0.32, 0.36];
-  const baseRolls = [-0.038, 0.032, -0.026, 0.041, -0.03, 0.036, -0.034, 0.028, -0.036, 0.031, -0.028];
-  const baseYaws = [0.04, -0.025, 0.03, -0.032, 0.024, -0.028, 0.032, -0.024, 0.028, -0.03, 0.036];
+  const staggerOffsetsY = [0.72, -0.78, 1.02, -0.54, 0.86, -0.88, 0.64, 0.0, -0.74, 1.06, -0.56, 0.84, -0.68, 0.78];
+  const staggerOffsetsZ = [0.35, -0.4, 0.46, -0.28, 0.38, -0.44, 0.32, 0.0, -0.36, 0.42, -0.3, 0.36, -0.34, 0.36];
+  const baseRolls = [-0.036, 0.03, -0.025, 0.038, -0.028, 0.034, -0.032, 0.0, 0.028, -0.034, 0.03, -0.028, 0.032, -0.026];
+  const baseYaws = [0.038, -0.024, 0.028, -0.03, 0.022, -0.026, 0.03, 0.0, -0.022, 0.026, -0.028, 0.034, -0.024, 0.03];
 
   const chars = text.split("");
   let totalCols = 0;
   for (let i = 0; i < chars.length; i++) {
-    const rows = SKY_BANNER_GLYPHS[chars[i]];
-    totalCols += rows[0].length + (i < chars.length - 1 ? letterGapCols : 0);
+    const ch = chars[i];
+    const w = ch === " " ? 3.2 : SKY_BANNER_GLYPHS[ch][0].length;
+    totalCols += w + (i < chars.length - 1 ? letterGapCols : 0);
   }
 
   const letters = [];
@@ -552,6 +593,10 @@ function createFloatingSkyBanner() {
 
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
+    if (ch === " ") {
+      cursorCol += 3.2 + letterGapCols;
+      continue;
+    }
     const rows = SKY_BANNER_GLYPHS[ch];
     const hRows = rows.length;
     const wCols = rows[0].length;
@@ -855,6 +900,18 @@ const ISLAND_GLSL_HELPERS = `
     float m4 = singleSatMargin(d4, vec2(64.0, 60.0), 4.9);
     if (m4 > bestM) { bestM = m4; bestTh = length(d4) > 1e-4 ? atan(d4.y, d4.x) : 0.0; }
 
+    vec2 d5 = wp - vec2(226.0, -226.0);
+    float m5 = singleSatMargin(d5, vec2(58.0, 58.0), 1.7);
+    if (m5 > bestM) { bestM = m5; bestTh = length(d5) > 1e-4 ? atan(d5.y, d5.x) : 0.0; }
+
+    vec2 d6 = wp - vec2(-226.0, 226.0);
+    float m6 = singleSatMargin(d6, vec2(58.0, 58.0), 3.1);
+    if (m6 > bestM) { bestM = m6; bestTh = length(d6) > 1e-4 ? atan(d6.y, d6.x) : 0.0; }
+
+    vec2 d7 = wp - vec2(-226.0, -226.0);
+    float m7 = singleSatMargin(d7, vec2(58.0, 58.0), 4.4);
+    if (m7 > bestM) { bestM = m7; bestTh = length(d7) > 1e-4 ? atan(d7.y, d7.x) : 0.0; }
+
     return vec2(bestM, bestTh);
   }
   float islandInlandMargin(vec2 wp) {
@@ -1051,15 +1108,15 @@ function buildEndlessGrassMaterial(uniforms) {
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "geminisland-island-biomes-v10";
+  mat.customProgramCacheKey = () => "higayon-island-biomes-v10";
   return mat;
 }
 
 function buildIslandTerrainGeometry() {
-  const size = 680;
+  const size = 760;
   const half = size * 0.5;
-  const fineSegs = 384;
-  const macroSegs = 48;
+  const fineSegs = 408;
+  const macroSegs = 51;
   const sub = fineSegs / macroSegs; // 8 fine steps per macro cell
   const step = size / fineSegs;
   const gridStride = fineSegs + 1;
@@ -3254,7 +3311,7 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
   rim.position.set(-85, 70, -90);
   scene.add(rim);
 
-  // Sculpted 3D GeminIsland Plateau + Beaches/Cliffs + Sunlit Surrounding Ocean
+  // Sculpted 3D Higayon Island Plateau + Beaches/Cliffs + Sunlit Surrounding Ocean
   const grassUniforms = {
     uTime: { value: 0 },
     uFocusXZ: { value: new THREE.Vector2(0, 0) },
@@ -3843,8 +3900,8 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
       z: CITY_SIGN_POS[1],
       data: {
         id: "__city_sign__",
-        name: "Tugu Kisah Alkitab",
-        description: `Tugu kayu Pulau Kisah Alkitab (${total} bangunan & keajaiban Alkitab yang dapat dijelajahi, ${n} kontribusi tambahan).`,
+        name: "Tugu Higayon Island",
+        description: `Tugu kayu Higayon Island (${total} bangunan & kisah Alkitab yang dapat dijelajahi, ${n} kontribusi tambahan).`,
         behavior: {
           statusLine: `${total} kisah Alkitab · ${n} kontribusi`,
         },
@@ -3854,20 +3911,27 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
 
   function getVillagerHoverItem(ag) {
     const v = ag.data || {};
-    const titlePart = v.title ? ` · ${v.title}` : "";
-    const storyText = v.story || "Tokoh kisah Alkitab yang berjalan di pulau ini.";
+    const reg = findRegionAtPoint(ag.x, ag.z);
+    const locationHint = v.title || reg?.name || "Higayon Island";
+    const profile = resolveNpcProfile(v.biblicalKey || v.name, locationHint);
+    const contextQuote = getContextAwareQuote(profile, reg?.name || v.title || "", Math.floor(ag.phase || 0));
+    const titlePart = profile.roleTitle ? ` · ${profile.roleTitle}` : v.title ? ` · ${v.title}` : "";
+    const storyText = v.story || profile.thought;
     return {
       id: ag.id,
       x: ag.x,
       z: ag.z,
       isVillager: true,
+      npcProfile: profile,
+      contextQuote,
+      buildingName: reg?.name || profile.locationName,
       data: {
         id: ag.id,
-        name: `${v.name || "Tokoh Alkitab"}${titlePart}`,
-        description: storyText,
+        name: `${profile.name}${titlePart}`,
+        description: `${storyText} — "${contextQuote}"`,
         scaleClass: "small",
         behavior: {
-          statusLine: storyText,
+          statusLine: `Klik atau tekan E untuk berdialog dengan ${profile.name}`,
         },
       },
     };
@@ -4086,18 +4150,6 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     }
   }
 
-  const sharedDashGeo = new THREE.BoxGeometry(0.2, 0.026, 1.3);
-  const sharedDashMat = new THREE.MeshBasicMaterial({
-    color: "#f6eed8",
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -4,
-  });
-  const tmpDashMatrix = new THREE.Matrix4();
-  const tmpDashPos = new THREE.Vector3();
-  const tmpDashQuat = new THREE.Quaternion();
-  const tmpDashScale = new THREE.Vector3(1, 1, 1);
-  const dashAxisY = new THREE.Vector3(0, 1, 0);
   let lastPathsPropsSig = "";
 
   function rebuildPathsAndProps(world) {
@@ -4131,7 +4183,6 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
       }
       arr.push(slice);
     };
-    const dashTransforms = [];
     const pathVoxLayer1NoShadow = [];
     const pathVoxLayer2NoShadow = [];
     const pathVoxLayer2PlankShadow = [];
@@ -4210,15 +4261,17 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
       const samples = Math.min(200, Math.max(28, Math.round(len * 1.45)));
 
       if (p.kind === "road") {
+        // Biblical Via Maris caravan road: packed sandy-limestone shoulder, dressed Jerusalem limestone carriageway, and rustic fieldstone curbs (zero asphalt or lane dashes!)
         const isPrimaryRoad = p.id === "path-main-loop" || Boolean(p.closed);
-        const asphaltY = isPrimaryRoad ? 0.091 : Math.max(0.084, 0.089 - Math.min(5, pIdx) * 0.001);
-        const asphaltPoly = isPrimaryRoad ? -2.3 : -2.0;
-        pushRibbon(-1, buildRibbonSliceData(curve, samples, 2.52, 0.052, "#dfd7c5", true));
-        pushRibbon(asphaltPoly, buildRibbonSliceData(curve, samples, 2.1, asphaltY, "#4b505c", true));
+        const stoneY = isPrimaryRoad ? 0.072 : Math.max(0.062, 0.069 - Math.min(5, pIdx) * 0.001);
+        const stonePoly = isPrimaryRoad ? -2.2 : -1.9;
+        pushRibbon(-1, buildRibbonSliceData(curve, samples, 2.55, 0.044, "#bfa87e", true));
+        pushRibbon(stonePoly, buildRibbonSliceData(curve, samples, 2.08, stoneY, "#e2d4b5", true));
+        pushRibbon(stonePoly - 0.35, buildRibbonSliceData(curve, samples, 0.42, stoneY + 0.009, "#cbb892", true));
 
-        const dashCount = Math.floor(len / 3.4);
-        for (let i = 0; i < dashCount; i++) {
-          const u = (i + 0.5) / dashCount;
+        const curbStep = Math.max(4, Math.floor(len / 2.2));
+        for (let i = 1; i < curbStep; i++) {
+          const u = i / curbStep;
           const distFromStart = u * len;
           const distFromEnd = (1 - u) * len;
           if ((tJunctionStart && distFromStart < 2.8) || (tJunctionEnd && distFromEnd < 2.8)) {
@@ -4227,7 +4280,33 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
           const pt = curve.getPointAt(u);
           if (!isPrimaryRoad && nearOtherRoadCenter(pt.x, pt.z, p.id)) continue;
           const tan = curve.getTangentAt(u);
-          dashTransforms.push(pt.x, 0.106, pt.z, Math.atan2(tan.x, tan.z));
+          const rotY = Math.atan2(tan.x, tan.z);
+          const side = i % 2 === 0 ? 1 : -1;
+          const nx = -tan.z * side;
+          const nz = tan.x * side;
+          pathVoxLayer1NoShadow.push({
+            mesh: cottageBorderProtos[i % cottageBorderProtos.length],
+            x: pt.x + nx * 2.18,
+            y: -0.095,
+            z: pt.z + nz * 2.18,
+            rotY: rotY + (((i * 3) % 5) - 2) * 0.14,
+            scaleX: 1.15,
+            scaleY: 1.05,
+            scaleZ: 1.15,
+          });
+          if (i % 2 === 0) {
+            const laneShift = (((i * 7) % 5) - 2) * 0.32;
+            pathVoxLayer2NoShadow.push({
+              mesh: cobbleProtos[i % cobbleProtos.length],
+              x: pt.x - tan.z * laneShift,
+              y: -0.095,
+              z: pt.z + tan.x * laneShift,
+              rotY: rotY + (((i * 5) % 7) - 3) * 0.12,
+              scaleX: 1.25,
+              scaleY: 0.9,
+              scaleZ: 1.25,
+            });
+          }
         }
       } else if (p.kind === "cottage_road") {
         // Warm country honey-gravel cottage lane with twin wheel tracks, sandy-clover center crown & fieldstone border stones
@@ -4355,25 +4434,6 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     for (const [polyOffset, slices] of ribbonBuckets.entries()) {
       const mergedRibbon = buildMergedRibbonMesh(slices, polyOffset, true);
       if (mergedRibbon) pathsGroup.add(mergedRibbon);
-    }
-
-    const totalDashes = dashTransforms.length >> 2;
-    if (totalDashes > 0) {
-      const dashInstanced = new THREE.InstancedMesh(sharedDashGeo, sharedDashMat, totalDashes);
-      for (let i = 0; i < totalDashes; i++) {
-        const b4 = i * 4;
-        tmpDashPos.set(dashTransforms[b4], dashTransforms[b4 + 1], dashTransforms[b4 + 2]);
-        tmpDashQuat.setFromAxisAngle(dashAxisY, dashTransforms[b4 + 3]);
-        tmpDashMatrix.compose(tmpDashPos, tmpDashQuat, tmpDashScale);
-        dashInstanced.setMatrixAt(i, tmpDashMatrix);
-      }
-      dashInstanced.instanceMatrix.needsUpdate = true;
-      dashInstanced.frustumCulled = false;
-      dashInstanced.matrixAutoUpdate = false;
-      dashInstanced.updateMatrix();
-      dashInstanced.userData.sharedGeo = true;
-      dashInstanced.userData.sharedMaterial = true;
-      pathsGroup.add(dashInstanced);
     }
 
     const mergedPathL1 = mergeVoxelMeshInstances(pathVoxLayer1NoShadow, {
@@ -5099,6 +5159,7 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     scene,
     getCreationEntities: () => creationEntities,
     getWorld: () => currentWorld,
+    getVillagers: () => villagerAgents.values(),
     resolveExteriorWalkPosition: resolveWalkPosition,
   });
 
@@ -5595,7 +5656,13 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     }
 
     const res = target.execute?.();
-    if (res?.message) {
+    if (res?.openDialogue && res?.npcProfile) {
+      callbacks.onOpenNpcDialogue?.({
+        npcProfile: res.npcProfile,
+        contextQuote: res.contextQuote,
+        buildingName: res.buildingName,
+      });
+    } else if (res?.message) {
       callbacks.onInteractiveEvent?.(res.creation || null, res.message);
     }
     refreshInteractionTarget();
@@ -6257,6 +6324,14 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     }
     const picked = pickCreationAt(clientX, clientY);
     if (picked) {
+      if (picked.isVillager && picked.npcProfile) {
+        callbacks.onOpenNpcDialogue?.({
+          npcProfile: picked.npcProfile,
+          contextQuote: picked.contextQuote,
+          buildingName: picked.buildingName,
+        });
+        return;
+      }
       if (picked.id !== "__city_sign__") {
         highlightedId = picked.id;
       }
@@ -6363,6 +6438,15 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
 
       const picked = pickCreationAt(e.clientX, e.clientY);
       if (picked) {
+        if (picked.isVillager && picked.npcProfile) {
+          focusOn(picked.x, picked.z, Math.max(1.55, cam.goalZoom));
+          callbacks.onOpenNpcDialogue?.({
+            npcProfile: picked.npcProfile,
+            contextQuote: picked.contextQuote,
+            buildingName: picked.buildingName,
+          });
+          return;
+        }
         if (picked.id !== "__city_sign__" && !picked.isVillager) {
           highlightedId = picked.id;
         }
@@ -6525,6 +6609,59 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     if (reg && reg.id !== lastReportedRegionId) {
       lastReportedRegionId = reg.id;
       callbacks.onRegionChange?.(reg);
+    }
+  }
+
+  let lastNpcProximityKey = "";
+  let npcProxCooldown = 0;
+  function syncNpcProximity(dt) {
+    npcProxCooldown -= dt;
+    if (npcProxCooldown > 0) return;
+    npcProxCooldown = 0.22;
+
+    if (ogMode || !fp.active) {
+      if (lastNpcProximityKey !== "") {
+        lastNpcProximityKey = "";
+        callbacks.onNpcProximity?.(null);
+      }
+      return;
+    }
+
+    let nextInfo = null;
+    if (interiorSystem.isInside()) {
+      nextInfo = interiorSystem.getNearestInteriorNpc(fp.localX, fp.localZ, 4.4);
+    } else {
+      let bestAg = null;
+      let bestD = 5.6;
+      for (let i = 0; i < cachedVillagers.length; i++) {
+        const ag = cachedVillagers[i];
+        if (!ag?.group?.visible || ag.state === "RIDING") continue;
+        const d = Math.hypot(ag.x - fp.x, ag.z - fp.z);
+        if (d < bestD) {
+          bestD = d;
+          bestAg = ag;
+        }
+      }
+      if (bestAg) {
+        const reg = findRegionAtPoint(bestAg.x, bestAg.z);
+        const v = bestAg.data || {};
+        const profile = resolveNpcProfile(v.biblicalKey || v.name, reg?.name || v.title || "Higayon Island");
+        nextInfo = {
+          npcKey: profile.key,
+          npcProfile: profile,
+          quote: getContextAwareQuote(profile, reg?.name || v.title || "", Math.floor(bestAg.phase || 0)),
+          buildingName: reg?.name || profile.locationName,
+          dist: bestD,
+        };
+      }
+    }
+
+    const nextKey = nextInfo
+      ? `${nextInfo.npcKey}|${nextInfo.buildingName}|${nextInfo.quote}`
+      : "";
+    if (nextKey !== lastNpcProximityKey) {
+      lastNpcProximityKey = nextKey;
+      callbacks.onNpcProximity?.(nextInfo);
     }
   }
 
@@ -7269,7 +7406,7 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
         const walkStart = orbitStart + introSweep.orbitDurSec;
 
         if (introSweep.elapsed < panStart) {
-          // Stage 0: Hold close on the GeminIsland Contributions Sign
+          // Stage 0: Hold close on the Higayon Island Contributions Sign
           cam.tx = introSweep.fromTx;
           cam.ty = introSweep.fromTy;
           cam.tz = introSweep.fromTz;
@@ -7566,6 +7703,7 @@ export function createMeadowWorldEngine(canvas, callbacks = {}, options = {}) {
     }
 
     refreshInteractionTarget();
+    syncNpcProximity(dt);
     if (!interiorSystem.isInside()) {
       syncActiveRegion(fp.active ? fp.x : cam.tx, fp.active ? fp.z : cam.tz);
     }
